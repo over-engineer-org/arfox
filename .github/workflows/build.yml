@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  # mozilla-central git-mirror revision matching the imported mobile/android snapshot.
+  MOZILLA_CENTRAL_REV: 1d566c853d13bc359b833886e31de753c657e107
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,12 +20,16 @@ jobs:
           path: fork
 
       - name: Clone mozilla-central
-        run: |
-          git clone --depth=1 https://github.com/mozilla-firefox/firefox.git mozilla-central
+        uses: actions/checkout@v4
+        with:
+          repository: mozilla-firefox/firefox
+          ref: ${{ env.MOZILLA_CENTRAL_REV }}
+          path: mozilla-central
+          fetch-depth: 1
 
       - name: Overlay fork mobile/android
         run: |
-          rsync -a fork/mobile/android/ mozilla-central/mobile/android/
+          rsync -a --delete fork/mobile/android/ mozilla-central/mobile/android/
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -34,7 +42,7 @@ jobs:
 
       - name: Bootstrap build environment
         working-directory: mozilla-central
-        run: ./mach bootstrap --no-interactive --application-choice fenix
+        run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
 
       - name: Build Fenix debug APK
         working-directory: mozilla-central
@@ -44,4 +52,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: fenix-debug-apk
-          path: mozilla-central/objdir/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          path: mozilla-central/**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          if-no-files-found: error
