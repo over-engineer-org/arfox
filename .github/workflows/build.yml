@@ -1,0 +1,47 @@
+name: Build Fenix
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          path: fork
+
+      - name: Clone mozilla-central
+        run: |
+          git clone --depth=1 https://github.com/mozilla-firefox/firefox.git mozilla-central
+
+      - name: Overlay fork mobile/android
+        run: |
+          rsync -a fork/mobile/android/ mozilla-central/mobile/android/
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Bootstrap build environment
+        working-directory: mozilla-central
+        run: ./mach bootstrap --no-interactive --application-choice fenix
+
+      - name: Build Fenix debug APK
+        working-directory: mozilla-central
+        run: ./mach gradle fenix:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: fenix-debug-apk
+          path: mozilla-central/objdir/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
