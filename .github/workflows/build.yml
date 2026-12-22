@@ -29,7 +29,7 @@ jobs:
 
       - name: Overlay fork mobile/android
         run: |
-          rsync -a fork/mobile/android/ mozilla-central/mobile/android/
+          rsync -a --delete fork/mobile/android/ mozilla-central/mobile/android/
 
       - name: Set up Java
         uses: actions/setup-java@v4
