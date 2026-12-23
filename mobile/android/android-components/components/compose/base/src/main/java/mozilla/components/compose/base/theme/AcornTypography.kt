@@ -87,80 +87,69 @@ val defaultTypography =
     AcornTypography(
         headline5 =
             DefaultTextStyle.copy(
-                fontSize = 24.sp,
-                fontWeight = FontWeight.W400,
-                letterSpacing = 0.18.sp,
-                lineHeight = 32.sp,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.W600,
+                lineHeight = 40.sp,
             ),
         headline6 =
             DefaultTextStyle.copy(
-                fontSize = 20.sp,
-                fontWeight = FontWeight.W500,
-                letterSpacing = 0.15.sp,
-                lineHeight = 24.sp,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.W600,
+                lineHeight = 34.sp,
             ),
         headline7 =
             DefaultTextStyle.copy(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.W500,
-                letterSpacing = 0.15.sp,
-                lineHeight = 24.sp,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.W600,
+                lineHeight = 28.sp,
             ),
         headline8 =
             DefaultTextStyle.copy(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.W500,
-                letterSpacing = 0.4.sp,
-                lineHeight = 20.sp,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.W600,
+                lineHeight = 25.sp,
             ),
         subtitle1 =
             DefaultTextStyle.copy(
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.W400,
-                letterSpacing = 0.15.sp,
-                lineHeight = 24.sp,
+                lineHeight = 22.sp,
             ),
         subtitle2 =
             DefaultTextStyle.copy(
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.W500,
-                letterSpacing = 0.1.sp,
-                lineHeight = 24.sp,
+                lineHeight = 20.sp,
             ),
         body1 =
             DefaultTextStyle.copy(
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 fontWeight = FontWeight.W400,
-                letterSpacing = 0.5.sp,
-                lineHeight = 24.sp,
+                lineHeight = 22.sp,
             ),
         body2 =
             DefaultTextStyle.copy(
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.W400,
-                letterSpacing = 0.25.sp,
                 lineHeight = 20.sp,
             ),
         button =
             DefaultTextStyle.copy(
-                fontSize = 14.sp,
-                fontWeight = FontWeight.W500,
-                letterSpacing = 0.25.sp,
-                lineHeight = 14.sp,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.W600,
+                lineHeight = 20.sp,
             ),
         caption =
             DefaultTextStyle.copy(
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.W400,
-                letterSpacing = 0.4.sp,
-                lineHeight = 16.sp,
+                lineHeight = 18.sp,
             ),
         overline =
             DefaultTextStyle.copy(
-                fontSize = 10.sp,
-                fontWeight = FontWeight.W400,
-                letterSpacing = 1.5.sp,
-                lineHeight = 16.sp,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.W600,
+                lineHeight = 13.sp,
             ),
     )
 

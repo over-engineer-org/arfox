@@ -12,6 +12,9 @@ import mozilla.components.compose.base.theme.AcornGradientScheme
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.base.theme.AcornTypography
 import mozilla.components.compose.base.theme.Theme
+import mozilla.components.compose.base.theme.ardiaColorSchemeFor
+import mozilla.components.compose.base.theme.ardiaColorsFor
+import mozilla.components.compose.base.theme.ardiaGradientsFor
 import mozilla.components.compose.base.theme.layout.AcornLayout
 import mozilla.components.compose.base.theme.layout.AcornWindowSize
 
@@ -35,7 +38,12 @@ fun FirefoxTheme(
         }
 
     ProvideFirefoxTokens(tabGroupColors = tabGroupColors) {
-        AcornTheme(theme = theme, content = content)
+        AcornTheme(
+            colors = ardiaColorsFor(theme),
+            colorScheme = ardiaColorSchemeFor(theme),
+            gradients = ardiaGradientsFor(theme),
+            content = content,
+        )
     }
 }
 

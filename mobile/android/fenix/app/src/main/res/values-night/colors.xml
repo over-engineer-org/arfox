@@ -4,80 +4,80 @@
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Material3 color variables -->
-    <color name="fx_mobile_primary">@color/novaViolet20</color>
-    <color name="fx_mobile_on_primary">@color/novaGray80</color>
-    <color name="fx_mobile_primary_container">@color/novaViolet60</color>
-    <color name="fx_mobile_on_primary_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_primary_inverse">@color/novaViolet70</color>
-    <color name="fx_mobile_secondary">@color/novaGray20</color>
-    <color name="fx_mobile_on_secondary">@color/novaGray80</color>
-    <color name="fx_mobile_secondary_container">@color/novaVioletDesaturated70</color>
-    <color name="fx_mobile_on_secondary_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_tertiary">@color/novaViolet30</color>
-    <color name="fx_mobile_on_tertiary">@color/novaGray80</color>
-    <color name="fx_mobile_tertiary_container">@color/novaVioletDesaturated90</color>
-    <color name="fx_mobile_on_tertiary_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_background">@color/novaGray75</color>
-    <color name="fx_mobile_on_background">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_surface">@color/novaGray75</color>
-    <color name="fx_mobile_on_surface">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_surface_variant">@color/novaGray65</color>
-    <color name="fx_mobile_on_surface_variant">@color/novaVioletDesaturated0A70</color>
-    <color name="fx_mobile_surface_inverse">@color/novaGray30</color>
-    <color name="fx_mobile_on_surface_inverse">@color/novaGray80</color>
-    <color name="fx_mobile_error">@color/novaRed30</color>
-    <color name="fx_mobile_on_error">@color/novaGray80</color>
-    <color name="fx_mobile_error_container">@color/novaRed70</color>
-    <color name="fx_mobile_on_error_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_information">@color/novaBlue30</color>
-    <color name="fx_mobile_on_information">@color/novaGray80</color>
-    <color name="fx_mobile_information_container">@color/novaBlue70</color>
-    <color name="fx_mobile_on_information_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_success">@color/novaGreen30</color>
-    <color name="fx_mobile_on_success">@color/novaGray80</color>
-    <color name="fx_mobile_success_container">@color/novaGreen70</color>
-    <color name="fx_mobile_on_success_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_warning">@color/novaYellow30</color>
-    <color name="fx_mobile_on_warning">@color/novaGray80</color>
-    <color name="fx_mobile_warning_container">@color/novaYellow70</color>
-    <color name="fx_mobile_on_warning_container">@color/novaVioletDesaturated0</color>
-    <color name="fx_mobile_outline">@color/novaGray45</color>
-    <color name="fx_mobile_outline_variant">@color/novaGray60</color>
-    <color name="fx_mobile_sheet_outline">@color/novaGray75</color>
-    <color name="fx_mobile_surface_bright">@color/novaGray65</color>
-    <color name="fx_mobile_surface_dim">@color/novaGray85</color>
-    <color name="fx_mobile_surface_container">@color/novaGray75</color>
-    <color name="fx_mobile_surface_container_high">@color/novaGray70</color>
-    <color name="fx_mobile_surface_container_highest">@color/novaGray65</color>
-    <color name="fx_mobile_surface_container_low">@color/novaGray80</color>
-    <color name="fx_mobile_surface_container_lowest">@color/novaGray85</color>
-    <color name="fx_mobile_surface_container_selected">@color/novaGray55</color>
-    <color name="fx_mobile_autofill_text">@color/novaVioletDesaturated30A55</color>
-    <color name="fx_mobile_selected_text">@color/novaGray45A80</color>
-    <color name="fx_mobile_icon_private">@color/novaViolet50</color>
-    <color name="fx_mobile_scrim">@color/novaBlackA50</color>
+    <color name="fx_mobile_primary">#FFDCCBD8</color>
+    <color name="fx_mobile_on_primary">#FF0F182C</color>
+    <color name="fx_mobile_primary_container">#FF33314A</color>
+    <color name="fx_mobile_on_primary_container">#FFE1E1FE</color>
+    <color name="fx_mobile_primary_inverse">#FF6395FC</color>
+    <color name="fx_mobile_secondary">#FF5092C7</color>
+    <color name="fx_mobile_on_secondary">#FFDCCBD8</color>
+    <color name="fx_mobile_secondary_container">#FF24384D</color>
+    <color name="fx_mobile_on_secondary_container">#FFE1E9F7</color>
+    <color name="fx_mobile_tertiary">#FF3F6BC8</color>
+    <color name="fx_mobile_on_tertiary">#FFFFFFFF</color>
+    <color name="fx_mobile_tertiary_container">#FF1F3557</color>
+    <color name="fx_mobile_on_tertiary_container">#FFE1E1FE</color>
+    <color name="fx_mobile_background">#FF121214</color>
+    <color name="fx_mobile_on_background">#FFF5F5F7</color>
+    <color name="fx_mobile_surface">#FF1C1C1E</color>
+    <color name="fx_mobile_on_surface">#FFF5F5F7</color>
+    <color name="fx_mobile_surface_variant">#FF2A2A2A</color>
+    <color name="fx_mobile_on_surface_variant">#FFA1A1A6</color>
+    <color name="fx_mobile_surface_inverse">#FFF2F2F7</color>
+    <color name="fx_mobile_on_surface_inverse">#FF1C1C1E</color>
+    <color name="fx_mobile_error">#FFFF453A</color>
+    <color name="fx_mobile_on_error">#FF1A0000</color>
+    <color name="fx_mobile_error_container">#FF4A1210</color>
+    <color name="fx_mobile_on_error_container">#FFFFDAD6</color>
+    <color name="fx_mobile_information">#FF6395FC</color>
+    <color name="fx_mobile_on_information">#FF0F182C</color>
+    <color name="fx_mobile_information_container">#FF24324F</color>
+    <color name="fx_mobile_on_information_container">#FFE1E1FE</color>
+    <color name="fx_mobile_success">#FF30D158</color>
+    <color name="fx_mobile_on_success">#FF0B3B14</color>
+    <color name="fx_mobile_success_container">#FF1E4A26</color>
+    <color name="fx_mobile_on_success_container">#FFDDF6E0</color>
+    <color name="fx_mobile_warning">#FFFFD400</color>
+    <color name="fx_mobile_on_warning">#FF0F182C</color>
+    <color name="fx_mobile_warning_container">#FF4A3F00</color>
+    <color name="fx_mobile_on_warning_container">#FFFFF3B0</color>
+    <color name="fx_mobile_outline">#FF545458</color>
+    <color name="fx_mobile_outline_variant">#FF3A3A3C</color>
+    <color name="fx_mobile_sheet_outline">#FF2C2C2E</color>
+    <color name="fx_mobile_surface_bright">#FF343436</color>
+    <color name="fx_mobile_surface_dim">#FF121214</color>
+    <color name="fx_mobile_surface_container">#FF1C1C1E</color>
+    <color name="fx_mobile_surface_container_high">#FF242426</color>
+    <color name="fx_mobile_surface_container_highest">#FF2A2A2A</color>
+    <color name="fx_mobile_surface_container_low">#FF171719</color>
+    <color name="fx_mobile_surface_container_lowest">#FF0E0E10</color>
+    <color name="fx_mobile_surface_container_selected">#FF3A3A3C</color>
+    <color name="fx_mobile_autofill_text">#FF2A3A5C</color>
+    <color name="fx_mobile_selected_text">#FF636366</color>
+    <color name="fx_mobile_icon_private">#FF9F86E0</color>
+    <color name="fx_mobile_scrim">#CC000000</color>
 
-    <color name="fx_mobile_splashscreen_background">#210340</color>
+    <color name="fx_mobile_splashscreen_background">#FF121214</color>
 
     <!-- Design system color variables -->
 
     <!-- Layers -->
     <!-- Card background, Menu background, Dialog, Banner -->
-    <color name="fx_mobile_layer_color_2">@color/photonDarkGrey30</color>
+    <color name="fx_mobile_layer_color_2">#FF2A2A2A</color>
 
     <!-- Action -->
     <!-- Primary button in a disabled state -->
-    <color name="fx_mobile_action_color_primary_disabled">@color/photonViolet60A50</color>
+    <color name="fx_mobile_action_color_primary_disabled">#4D6395FC</color>
 
     <!-- Text -->
     <!-- Action Primary disabled text -->
-    <color name="fx_mobile_text_color_action_primary_disabled">@color/photonLightGrey05A40</color>
+    <color name="fx_mobile_text_color_action_primary_disabled">#80F5F5F7</color>
 
     <!-- Normal theme colors for dark mode -->
-    <color name="accent_normal_theme">@color/photonViolet50</color>
+    <color name="accent_normal_theme">#FF6395FC</color>
     <color name="toggle_off_knob_normal_theme">@color/toggle_off_knob_dark_theme</color>
     <color name="toggle_off_track_normal_theme">@color/toggle_off_track_dark_theme</color>
-    <color name="prompt_login_edit_text_cursor_color_normal_theme">@color/photonViolet50</color>
+    <color name="prompt_login_edit_text_cursor_color_normal_theme">#FF6395FC</color>
     <color name="search_suggestion_indicator_icon_color_normal_theme">@color/photonGreen60</color>
     <color name="search_suggestion_indicator_icon_bookmark_color_normal_theme">@color/photonBlue40</color>
     <color name="customize_menu_banner_shadow_normal_theme">@color/customize_menu_banner_shadow_dark_theme</color>
