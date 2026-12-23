@@ -5,3 +5,18 @@
 local.properties
 .DS_Store
 objdir/
+
+# Internal agent instructions and design working notes (never publish)
+/AGENTS.md
+/agents.md
+/CLAUDE.md
+/claude.md
+/GEMINI.md
+/gemini.md
+/design.md
+/DESIGN.md
+/.claude/
+/.codex/
+/.agents/
+/.cursor/
+/.omp/
