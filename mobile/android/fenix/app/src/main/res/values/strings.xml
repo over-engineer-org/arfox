@@ -418,7 +418,7 @@
     <string name="onboarding_home_content_description_close_button">Close</string>
 
     <!-- Title for the privacy preferences dialog shown during onboarding. Note: The word "Firefox" should NOT be translated. -->
-    <string name="onboarding_preferences_dialog_title" tools:ignore="BrandUsage">Help us make Firefox better</string>
+    <string name="onboarding_preferences_dialog_title" tools:ignore="BrandUsage">Help us make Arfox better</string>
     <!-- Title for the crash reporting option in the privacy preferences dialog shown during onboarding. -->
     <string name="onboarding_preferences_dialog_crash_reporting_title">Automatically send crash reports</string>
     <!-- Description for the crash reporting option in the privacy preferences dialog shown during onboarding. -->
@@ -437,13 +437,13 @@
     <string name="startup_crash_restart">Reopen %s</string>
     <!-- Title for the usage data option in the privacy preferences dialog shown during onboarding. Note: The word "Mozilla" should NOT be translated. -->
     <string name="onboarding_preferences_dialog_usage_data_title" tools:ignore="BrandUsage">Send technical and interaction data to Mozilla</string>
-    <string name="onboarding_preferences_dialog_usage_data_description_2" tools:ignore="BrandUsage">Data about your device, hardware configuration, and how you use Firefox helps improve features, performance, and stability for everyone.</string>
+    <string name="onboarding_preferences_dialog_usage_data_description_2" tools:ignore="BrandUsage">Data about your device, hardware configuration, and how you use Arfox helps improve features, performance, and stability for everyone.</string>
     <string name="onboarding_preferences_dialog_usage_data_learn_more_2">Learn more</string>
     <!-- Positive button label for the privacy preferences dialog shown during onboarding. -->
     <string name="onboarding_preferences_dialog_positive_button">Done</string>
 
     <!-- Terms of service onboarding title card label. 'Firefox' intentionally hardcoded here-->
-    <string name="onboarding_welcome_to_firefox" tools:ignore="BrandUsage">Welcome to Firefox</string>
+    <string name="onboarding_welcome_to_firefox" tools:ignore="BrandUsage">Welcome to Arfox</string>
 
     <!-- Terms of use (ToU) onboarding redesign title. -->
     <string name="onboarding_redesign_tou_title" tools:ignore="UnusedResources">Launch the ultimate Android browser</string>
@@ -460,12 +460,12 @@
     <string name="onboarding_redesign_tou_body_one_link_text" tools:ignore="BrandUsage,UnusedResources">Firefox Terms of Use</string>
     <!-- Terms of use (ToU) second body text. 'Firefox' is intentionally hardcoded.
         %1$s is replaced by an active link, using onboarding_redesign_tou_body_two_link_text as text (“Privacy Notice”). -->
-    <string name="onboarding_redesign_tou_body_two" tools:ignore="BrandUsage,UnusedResources">Firefox cares about your privacy. Learn more in our %1$s.</string>
+    <string name="onboarding_redesign_tou_body_two" tools:ignore="BrandUsage,UnusedResources">Arfox cares about your privacy. Learn more in our %1$s.</string>
     <!-- Used as text for the link in onboarding_redesign_tou_body_two. -->
     <string name="onboarding_redesign_tou_body_two_link_text" tools:ignore="UnusedResources">Privacy Notice</string>
     <!-- Terms of use (ToU) third body text. 'Firefox' and 'Mozilla' are intentionally hardcoded.
         %1$s is replaced by an active link using onboarding_redesign_tou_body_three_link_text as text (“Manage Settings”). -->
-    <string name="onboarding_redesign_tou_body_three" tools:ignore="BrandUsage,UnusedResources">To help improve the browser, Firefox sends diagnostic and interaction data to Mozilla. %1$s</string>
+    <string name="onboarding_redesign_tou_body_three" tools:ignore="BrandUsage,UnusedResources">To help improve the browser, Arfox sends diagnostic and interaction data to Mozilla. %1$s</string>
     <!-- Used as text for the link in onboarding_redesign_tou_body_three. -->
     <string name="onboarding_redesign_tou_body_three_link_text" tools:ignore="UnusedResources">Manage Settings</string>
     <!-- Terms of use (ToU) onboarding page continue button label. -->
@@ -475,9 +475,9 @@
     <!-- Onboarding label for 'Continue' button. -->
     <string name="onboarding_redesign_continue_button" tools:ignore="UnusedResources">Continue</string>
     <!-- Marketing onboarding page title. 'Firefox' is intentionally hardcoded. -->
-    <string name="onboarding_marketing_redesign_title" tools:ignore="BrandUsage">Help us grow Firefox</string>
+    <string name="onboarding_marketing_redesign_title" tools:ignore="BrandUsage">Help us grow Arfox</string>
     <!-- Marketing onboarding page opt-out checkbox. Unchecking the box does not increase data collection. Our data practices remain the same. 'Mozilla' is intentionally hardcoded. -->
-    <string name="onboarding_marketing_redesign_opt_out_checkbox" tools:ignore="BrandUsage,UnusedResources">Share how you discovered Firefox, and that you use it, with Mozilla’s marketing partners. This data is never sold.</string>
+    <string name="onboarding_marketing_redesign_opt_out_checkbox" tools:ignore="BrandUsage,UnusedResources">Share how you discovered Arfox, and that you use it, with Mozilla’s marketing partners. This data is never sold.</string>
     <!-- Marketing onboarding page clickable link text to "learn more" on how data is used. -->
     <string name="onboarding_marketing_redesign_learn_more" tools:ignore="UnusedResources">How we use the data</string>
     <!-- Marketing onboarding page button label. Button to confirm choice and start browsing. -->
@@ -487,7 +487,7 @@
     <!-- Set to default browser onboarding redesign body. -->
     <string name="onboarding_redesign_set_default_browser_body" tools:ignore="UnusedResources">One tap helps stop companies spying on your clicks.</string>
     <!-- Sync onboarding redesign title. 'Firefox' is intentionally hardcoded. -->
-    <string name="onboarding_redesign_sync_title" tools:ignore="BrandUsage,UnusedResources">Sync everywhere you use Firefox</string>
+    <string name="onboarding_redesign_sync_title" tools:ignore="BrandUsage,UnusedResources">Sync everywhere you use Arfox</string>
     <!-- Sync onboarding redesign body. -->
     <string name="onboarding_redesign_sync_body" tools:ignore="UnusedResources">Get bookmarks, tabs, and passwords on any device. All protected with encryption.</string>
     <!-- Sync onboarding redesign positive button text. -->
@@ -497,7 +497,7 @@
     <!-- Marketing onboarding page title variant. “One last thing” refers to the final step or action in the onboarding process that we’re asking users to take before they can start using the browser. -->
     <string name="onboarding_marketing_title_1" tools:ignore="UnusedResources">One last thing</string>
     <!-- Marketing onboarding page body variant. 'Firefox' is intentionally hardcoded. -->
-    <string name="onboarding_marketing_body_1" tools:ignore="BrandUsage,UnusedResources">Share how you discovered Firefox, and that you use it, with Mozilla’s marketing partners. This data is never sold.</string>
+    <string name="onboarding_marketing_body_1" tools:ignore="BrandUsage,UnusedResources">Share how you discovered Arfox, and that you use it, with Mozilla’s marketing partners. This data is never sold.</string>
     <!-- Marketing onboarding page button label variant. Button to confirm choice and start browsing. -->
     <string name="onboarding_marketing_positive_button_1" tools:ignore="UnusedResources">Agree and start browsing</string>
 
@@ -530,14 +530,14 @@
 
     <!-- Terms of use (ToU) onboarding body line two. 'Firefox' is intentionally hardcoded.
         %1$s is replaced by an active link, using nova_onboarding_tou_body_line_2_link_text as text (“Privacy Notice”). -->
-    <string name="nova_onboarding_tou_body_line_2" tools:ignore="BrandUsage">Firefox cares about your privacy. Learn more in our %1$s.</string>
+    <string name="nova_onboarding_tou_body_line_2" tools:ignore="BrandUsage">Arfox cares about your privacy. Learn more in our %1$s.</string>
 
     <!-- Terms of use (ToU) onboarding body line two link text for nova_onboarding_tou_body_line_2. -->
     <string name="nova_onboarding_tou_body_line_2_link_text">Privacy Notice</string>
 
     <!-- Terms of use (ToU) onboarding body line three. 'Firefox' and 'Mozilla' are intentionally hardcoded.
         %1$s is replaced by an active link, using nova_onboarding_tou_body_line_3_link_text as text (“Manage Settings”). -->
-    <string name="nova_onboarding_tou_body_line_3" tools:ignore="BrandUsage">To help improve the browser, Firefox sends diagnostic and interaction data to Mozilla. %1$s</string>
+    <string name="nova_onboarding_tou_body_line_3" tools:ignore="BrandUsage">To help improve the browser, Arfox sends diagnostic and interaction data to Mozilla. %1$s</string>
 
     <!-- Terms of use (ToU) onboarding body line three link text for nova_onboarding_tou_body_line_3. -->
     <string name="nova_onboarding_tou_body_line_3_link_text">Manage settings</string>
@@ -576,38 +576,38 @@
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded.
         %1$s is replaced by an active link, using nova_onboarding_marketing_body_link_text as text (“How we use the data”). -->
-    <string name="nova_onboarding_marketing_body" tools:ignore="BrandUsage,UnusedResources" >Share how you discovered Firefox, and that you use it, with Mozilla’s marketing partners. This data is never sold. %1$s</string>
+    <string name="nova_onboarding_marketing_body" tools:ignore="BrandUsage,UnusedResources" >Share how you discovered Arfox, and that you use it, with Mozilla’s marketing partners. This data is never sold. %1$s</string>
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded. -->
-    <string name="nova_onboarding_marketing_body_2" tools:ignore="BrandUsage,UnusedResources">Share how you discovered Firefox, and that you use it, with Mozilla’s marketing partners. This data is never sold.</string>
+    <string name="nova_onboarding_marketing_body_2" tools:ignore="BrandUsage,UnusedResources">Share how you discovered Arfox, and that you use it, with Mozilla’s marketing partners. This data is never sold.</string>
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded. -->
-    <string name="nova_onboarding_marketing_body_3" tools:ignore="BrandUsage,UnusedResources">You can help us reach more people by allowing Mozilla to inform the channels where we promote Firefox that you’re a Firefox user.</string>
+    <string name="nova_onboarding_marketing_body_3" tools:ignore="BrandUsage,UnusedResources">You can help us reach more people by allowing Mozilla to inform the channels where we promote Arfox that you’re an Arfox user.</string>
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded.
       “Platform you came from” refers to the external app, website, store, campaign, or other source that directed the user to Firefox. -->
-    <string name="nova_onboarding_marketing_body_4" tools:ignore="BrandUsage,UnusedResources">You can help us reach more people by allowing Mozilla to inform the platform you came from that you use Firefox.</string>
+    <string name="nova_onboarding_marketing_body_4" tools:ignore="BrandUsage,UnusedResources">You can help us reach more people by allowing Mozilla to inform the platform you came from that you use Arfox.</string>
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded.
         “Platform you came from” refers to the external app, website, store, campaign, or other source that directed the user to Firefox. -->
-    <string name="nova_onboarding_marketing_body_5" tools:ignore="BrandUsage,UnusedResources">Help us reach more people by allowing Mozilla to inform the platform you came from that you use Firefox.</string>
+    <string name="nova_onboarding_marketing_body_5" tools:ignore="BrandUsage,UnusedResources">Help us reach more people by allowing Mozilla to inform the platform you came from that you use Arfox.</string>
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded.
       “Platform you came from” refers to the external app, website, store, campaign, or other source that directed the user to Firefox.
        %1$s is replaced by an active link, using nova_onboarding_marketing_body_link_text as text (“How we use the data”). -->
-    <string name="nova_onboarding_marketing_body_6" tools:ignore="BrandUsage,UnusedResources">Help us reach more people by allowing Mozilla to inform the platform you came from that you use Firefox. %1$s</string>
+    <string name="nova_onboarding_marketing_body_6" tools:ignore="BrandUsage,UnusedResources">Help us reach more people by allowing Mozilla to inform the platform you came from that you use Arfox. %1$s</string>
 
     <!-- Marketing onboarding body. 'Firefox' and 'Mozilla' are intentionally hardcoded.
       “Platform you came from” refers to the external app, website, store, campaign, or other source that directed the user to Firefox.
       %1$s is replaced by an active link, using nova_onboarding_marketing_body_link_text_1 as text (“Learn More”). -->
-    <string name="nova_onboarding_marketing_body_7" tools:ignore="BrandUsage">You can help us reach more people by allowing Mozilla to inform the platform you came from that you use Firefox. %1$s</string>
+    <string name="nova_onboarding_marketing_body_7" tools:ignore="BrandUsage">You can help us reach more people by allowing Mozilla to inform the platform you came from that you use Arfox. %1$s</string>
 
     <!-- Marketing onboarding additional body text. 'Firefox' is intentionally hardcoded.  -->
-    <string name="nova_onboarding_marketing_body_line_two" tools:ignore="BrandUsage">Firefox is proudly independent and dedicated to defending the open web against tech monopolies.</string>
+    <string name="nova_onboarding_marketing_body_line_two" tools:ignore="BrandUsage">Arfox is proudly independent and dedicated to defending the open web against tech monopolies.</string>
 
     <!-- Marketing onboarding additional body text. 'Firefox' is intentionally hardcoded.
       “Allowing” refers to the main button “Allow and Continue”; the ask for the user is to allow communicating back to the platform.  -->
-    <string name="nova_onboarding_marketing_body_line_three" tools:ignore="BrandUsage">Please consider allowing to help Firefox win.</string>
+    <string name="nova_onboarding_marketing_body_line_three" tools:ignore="BrandUsage">Please consider allowing to help Arfox win.</string>
 
     <!-- Marketing onboarding body link text. -->
     <string name="nova_onboarding_marketing_body_link_text">How we use the data</string>
@@ -616,7 +616,7 @@
     <string name="nova_onboarding_marketing_body_link_text_1">Learn More</string>
 
     <!-- Marketing onboarding primary button text. 'Firefox' is intentionally hardcoded.  -->
-    <string name="nova_onboarding_marketing_primary_button_text" tools:ignore="BrandUsage,UnusedResources">Help Firefox</string>
+    <string name="nova_onboarding_marketing_primary_button_text" tools:ignore="BrandUsage,UnusedResources">Help Arfox</string>
 
     <!-- Marketing onboarding primary button text. -->
     <string name="nova_onboarding_marketing_primary_button_text_3">Yes</string>
@@ -628,10 +628,10 @@
     <string name="nova_onboarding_marketing_secondary_button_text_2">No</string>
 
     <!-- Notifications onboarding title. 'Firefox' is intentionally hardcoded. -->
-    <string name="nova_onboarding_notifications_title" tools:ignore="BrandUsage,UnusedResources">Notifications help you stay safer with Firefox</string>
+    <string name="nova_onboarding_notifications_title" tools:ignore="BrandUsage,UnusedResources">Notifications help you stay safer with Arfox</string>
 
     <!-- Notifications onboarding subtitle. 'Firefox' is intentionally hardcoded. -->
-    <string name="nova_onboarding_notifications_subtitle" tools:ignore="BrandUsage,UnusedResources">Discover the latest privacy features in Firefox so you’re always up to date on how to stay protected.</string>
+    <string name="nova_onboarding_notifications_subtitle" tools:ignore="BrandUsage,UnusedResources">Discover the latest privacy features in Arfox so you’re always up to date on how to stay protected.</string>
 
     <!-- Notifications onboarding button. -->
     <string name="nova_onboarding_notifications_button">Turn on notifications</string>
@@ -1452,7 +1452,7 @@
     <!-- Title of the active section on the studies list -->
     <string name="studies_active">Active</string>
     <!-- Description for studies. Note: The word "Firefox" should NOT be translated -->
-    <string name="studies_description_4" tools:ignore="BrandUsage">Firefox randomly selects users to test features, which improves quality for everyone.</string>
+    <string name="studies_description_4" tools:ignore="BrandUsage">Arfox randomly selects users to test features, which improves quality for everyone.</string>
     <!-- Title of the Studies data preference -->
     <string name="studies_title_2">Allow feature studies</string>
     <!-- Learn more link for studies, links to an article for more information about studies. -->
@@ -1462,7 +1462,7 @@
     <!-- Title of the Remote Improvements (rollouts) data preference -->
     <string name="remote_improvements_title">Allow remote improvements</string>
     <!-- Description for remote improvements. Note: The word "Firefox" should NOT be translated -->
-    <string name="remote_improvements_description" tools:ignore="BrandUsage">Firefox will improve features, performance, and stability between updates. Changes applied remotely.</string>
+    <string name="remote_improvements_description" tools:ignore="BrandUsage">Arfox will improve features, performance, and stability between updates. Changes applied remotely.</string>
     <!-- Learn more link for remote improvements, links to an article for more information about rollouts. -->
     <string name="remote_improvements_learn_more">Learn more</string>
     <!-- Title for remote improvements preference in Advanced settings -->
@@ -2296,10 +2296,10 @@
     <string name="notification_marketing_channel_name">Marketing</string>
     <!-- Title shown in the notification that pops up to remind the user to set fenix as default browser.
     The app name is in the text, due to limitations with localizing Nimbus experiments -->
-    <string name="nimbus_notification_default_browser_title" tools:ignore="BrandUsage,UnusedResources">Firefox is fast and private</string>
+    <string name="nimbus_notification_default_browser_title" tools:ignore="BrandUsage,UnusedResources">Arfox is fast and private</string>
     <!-- Text shown in the notification that pops up to remind the user to set fenix as default browser.
     The app name is in the text, due to limitations with localizing Nimbus experiments -->
-    <string name="nimbus_notification_default_browser_text" tools:ignore="BrandUsage,UnusedResources">Make Firefox your default browser</string>
+    <string name="nimbus_notification_default_browser_text" tools:ignore="BrandUsage,UnusedResources">Make Arfox your default browser</string>
 
     <!-- Privacy report notification -->
     <!-- Name of the weekly privacy report notification channel. Displayed in the "App notifications" system settings for the app. -->
@@ -2961,7 +2961,7 @@
     <!-- Title for the browser VPN location picker screen. -->
     <string name="ip_protection_location_picker_title" tools:ignore="UnusedResources">Choose VPN location</string>
     <!-- Description for what it means to use the Recommended setting and let the app automatically pick the best server location. -->
-    <string name="ip_protection_location_fastest_description" tools:ignore="BrandUsage">Firefox finds the fastest location</string>
+    <string name="ip_protection_location_fastest_description" tools:ignore="BrandUsage">Arfox finds the fastest location</string>
     <!-- Description for an unavailable VPN location in the location list. -->
     <string name="ip_protection_location_unavailable_description">Unavailable</string>
     <!-- Error message shown when the selected browser VPN location is unavailable. -->
@@ -3330,7 +3330,7 @@
     <!-- The header text of the auto-close message when the user is asked if they want to turn on the auto-closing of inactive tabs. -->
     <string name="inactive_tabs_auto_close_message_header" tools:ignore="UnusedResources">Auto-close after one month?</string>
     <!-- A description below the header to notify the user what the inactive tabs auto-close feature is. -->
-    <string name="inactive_tabs_auto_close_message_description" tools:ignore="BrandUsage,UnusedResources">Firefox can close tabs you haven’t viewed over the past month.</string>
+    <string name="inactive_tabs_auto_close_message_description" tools:ignore="BrandUsage,UnusedResources">Arfox can close tabs you haven’t viewed over the past month.</string>
     <!-- A call to action below the description to allow the user to turn on the auto closing of inactive tabs. -->
     <string name="inactive_tabs_auto_close_message_action" tools:ignore="UnusedResources">TURN ON AUTO CLOSE</string>
     <!-- Text for the snackbar to confirm auto-close is enabled for inactive tabs -->
@@ -3758,7 +3758,7 @@
         platform and have no persistent reference in code -->
     <!-- Prompt view -->
     <!-- The microsurvey prompt title. Note: The word "Firefox" should NOT be translated -->
-    <string name="micro_survey_prompt_title" tools:ignore="BrandUsage,UnusedResources">Help us make Firefox better. It only takes a minute.</string>
+    <string name="micro_survey_prompt_title" tools:ignore="BrandUsage,UnusedResources">Help us make Arfox better. It only takes a minute.</string>
     <!-- The continue button label -->
     <string name="micro_survey_continue_button_label" tools:ignore="UnusedResources">Continue</string>
     <!-- Survey view -->
@@ -3785,7 +3785,7 @@
     <!-- Option for likert scale -->
     <string name="likert_scale_option_6" tools:ignore="UnusedResources">I don’t use it</string>
     <!-- Option for likert scale. Note: The word "Firefox" should NOT be translated. -->
-    <string name="likert_scale_option_7" tools:ignore="BrandUsage,UnusedResources">I don’t use search on Firefox</string>
+    <string name="likert_scale_option_7" tools:ignore="BrandUsage,UnusedResources">I don’t use search on Arfox</string>
     <!-- Option for likert scale -->
     <string name="likert_scale_option_8" tools:ignore="UnusedResources">I don’t use sync</string>
     <!-- Option for likert scale -->
@@ -3797,7 +3797,7 @@
     <!-- Option for likert scale -->
     <string name="likert_scale_option_its_okay" tools:ignore="UnusedResources">It’s okay, but not better than other browsers</string>
     <!-- Option for likert scale. Note: The word "Firefox" should NOT be translated. -->
-    <string name="likert_scale_option_i_plan_to_keep_using" tools:ignore="BrandUsage,UnusedResources">I plan to keep using Firefox</string>
+    <string name="likert_scale_option_i_plan_to_keep_using" tools:ignore="BrandUsage,UnusedResources">I plan to keep using Arfox</string>
     <!-- Text shown in prompt for printing microsurvey. "sec" It's an abbreviation for "second". Note: The word "Firefox" should NOT be translated. -->
     <string name="microsurvey_prompt_printing_title" tools:ignore="BrandUsage,UnusedResources">Help make printing in Firefox better. It only takes a sec</string>
     <!-- Text shown in prompt for search microsurvey. Note: The word "Firefox" should NOT be translated. -->
@@ -3833,7 +3833,7 @@
     <string name="uninstall_survey_button_label">Submit feedback and uninstall</string>
     <!-- Accessibility -->
     <!-- Content description for the survey application icon. Note: The word "Firefox" should NOT be translated.  -->
-    <string name="microsurvey_app_icon_content_description" tools:ignore="BrandUsage">Firefox logo</string>
+    <string name="microsurvey_app_icon_content_description" tools:ignore="BrandUsage">Arfox logo</string>
     <!-- Content description for the survey feature icon. -->
     <string name="microsurvey_feature_icon_content_description">Survey feature icon</string>
     <!-- Content description (not visible, for screen readers etc.) for closing microsurvey bottom sheet. -->
@@ -3926,7 +3926,7 @@
     <!-- Homepage card button to open Google Play Store. "Update" is a verb. -->
     <string name="certificate_warning_homepage_card_update_now_button" tools:ignore="UnusedResources">Update now</string>
     <!-- Homepage card title about old Firefox version. "Update" is a verb. Note: The word "Firefox" should NOT be translated. -->
-    <string name="certificate_warning_homepage_card_hca1_title" tools:ignore="BrandUsage,UnusedResources">Update your Firefox browser</string>
+    <string name="certificate_warning_homepage_card_hca1_title" tools:ignore="BrandUsage,UnusedResources">Update your Arfox browser</string>
     <!-- Homepage card message about old Firefox version -->
     <string name="certificate_warning_homepage_card_hca1_message" tools:ignore="UnusedResources">A root certificate will expire, causing some features to stop working on March 14.</string>
     <!-- Homepage card title about old Firefox version. "Update" is a verb. -->
@@ -3938,7 +3938,7 @@
     <!-- Homepage card message about old Firefox version. Note: The word "Firefox" should NOT be translated. -->
     <string name="certificate_warning_homepage_card_hcw2_message" tools:ignore="BrandUsage,UnusedResources">On March 14, add-ons and other Firefox features will stop working because a root certificate is expiring.</string>
     <!-- Homepage card title about old Firefox version. Note: The word "Firefox" should NOT be translated. -->
-    <string name="certificate_warning_homepage_card_hcw3_title" tools:ignore="BrandUsage,UnusedResources">Last chance to keep your Firefox</string>
+    <string name="certificate_warning_homepage_card_hcw3_title" tools:ignore="BrandUsage,UnusedResources">Last chance to keep your Arfox</string>
     <!-- Homepage card message about old Firefox version. Note: The word "Firefox" should NOT be translated. -->
     <string name="certificate_warning_homepage_card_hcw3_message" tools:ignore="BrandUsage,UnusedResources">Your version of Firefox will stop working properly on March 14 because a root certificate is expiring.</string>
     <!-- Push notification title about old Firefox version. "Update" is a noun. -->
@@ -3946,7 +3946,7 @@
     <!-- Push notification message about old Firefox version -->
     <string name="certificate_warning_push_notification_pnr1_message" tools:ignore="UnusedResources">Add-ons and some features will stop working on March 14.</string>
     <!-- Push notification title about old Firefox version. Note: The word "Firefox" should NOT be translated. -->
-    <string name="certificate_warning_push_notification_pnw2_title" tools:ignore="BrandUsage,UnusedResources">You’re on an older version of Firefox</string>
+    <string name="certificate_warning_push_notification_pnw2_title" tools:ignore="BrandUsage,UnusedResources">You’re on an older version of Arfox</string>
     <!-- Push notification message about old Firefox version. "Update" is a verb. -->
     <string name="certificate_warning_push_notification_pnw2_message" tools:ignore="UnusedResources">Update before March 14 to keep using add-ons and other features.</string>
     <!-- Push notification message about old Firefox version -->

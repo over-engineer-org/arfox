@@ -437,7 +437,7 @@ class HomeScreenRobot(private val composeTestRule: ComposeTestRule) {
         composeTestRule.waitForIdle()
         mDevice.waitForIdle()
         assertUIObjectExists(
-            itemContainingText("Set Firefox Fenix as your default browser app?"),
+            itemContainingText("Set Arfox as your default browser app?"),
             itemContainingText(appName),
             itemContainingText("Cancel"),
             itemContainingText("Set as default"),
