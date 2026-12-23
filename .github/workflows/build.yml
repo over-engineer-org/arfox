@@ -14,6 +14,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+
       - name: Checkout fork
         uses: actions/checkout@v4
         with:
@@ -31,29 +37,41 @@ jobs:
         run: |
           rsync -a --delete fork/mobile/android/ mozilla-central/mobile/android/
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Set up Android SDK
+      - name: Limit Android bootstrap to build dependencies
+        working-directory: mozilla-central
         run: |
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -x "$SDKMANAGER" ]; then
-            SDKMANAGER="$(command -v sdkmanager || true)"
-          fi
-          test -x "$SDKMANAGER"
-          printf 'y\n%.0s' {1..100} | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          android = Path("python/mozboot/mozboot/android.py")
+          text = android.read_text()
+          old = """def get_avd_manifest(avd_manifest_path: Path):
+              avd_manifest = None
+              if avd_manifest_path is not None:
+                  with open(avd_manifest_path) as f:
+                      avd_manifest = json.load(f)
+
+              return avd_manifest
+          """
+          new = """def get_avd_manifest(avd_manifest_path: Path):
+              # CI builds do not need emulator system images or AVDs.
+              return None
+          """
+          assert old in text, "Unexpected android.py AVD manifest implementation"
+          android.write_text(text.replace(old, new, 1))
+
+          linux_common = Path("python/mozboot/mozboot/linux_common.py")
+          text = linux_common.read_text()
+          old = "        self.install_toolchain_artifact(android.X86_64_ANDROID_AVD)\n"
+          assert old in text, "Unexpected linux_common.py AVD toolchain implementation"
+          linux_common.write_text(
+              text.replace(old, "        # CI builds do not need the emulator AVD toolchain.\n", 1)
+          )
+          PY
 
       - name: Bootstrap build environment
         working-directory: mozilla-central
-        run: ./mach --no-interactive bootstrap --application-choice="GeckoView/Firefox for Android"
+        run: ./mach --no-interactive bootstrap --no-agentic-tools --application-choice="GeckoView/Firefox for Android"
 
       - name: Build Fenix debug APK
         working-directory: mozilla-central
