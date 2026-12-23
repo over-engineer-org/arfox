@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +37,7 @@ import mozilla.components.compose.base.annotation.FlexibleWindowPreview
 import mozilla.components.compose.base.snackbar.Snackbar
 import mozilla.components.compose.base.snackbar.SnackbarVisuals
 import mozilla.components.compose.base.snackbar.displaySnackbar
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.draggable.ItemInteractionHandler
 import mozilla.components.compose.draggable.NoOpItemInteractionHandler
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -181,6 +183,7 @@ fun TabsTray(
 
     Scaffold(
         modifier = modifier.testTag(TabsTrayTestTag.TABS_TRAY),
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = {
             SnackbarHost(
                 hostState = snackbarHostState,
@@ -222,8 +225,8 @@ fun TabsTray(
     ) { paddingValues ->
         AnimatedVisibility(
             visible = state.hasTabDataLoaded,
-            enter = fadeIn(animationSpec = tween()),
-            exit = fadeOut(animationSpec = tween()),
+            enter = fadeIn(animationSpec = tween(ArdiaTokens.Motion.PEEK_MS, easing = ArdiaTokens.Motion.easeOutCubic)),
+            exit = fadeOut(animationSpec = tween(ArdiaTokens.Motion.HOVER_OUT_MS, easing = ArdiaTokens.Motion.easeInOut)),
         ) {
             HorizontalPager(
                 modifier = Modifier.padding(paddingValues).fillMaxSize(),

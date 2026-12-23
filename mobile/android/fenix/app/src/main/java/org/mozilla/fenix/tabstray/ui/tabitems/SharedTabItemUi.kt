@@ -11,7 +11,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
@@ -56,9 +55,11 @@ import mozilla.components.compose.base.menu.MenuItem
 import mozilla.components.compose.base.modifier.thenConditional
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.base.theme.AcornCorners
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.theme.layout.AcornLayout
 import mozilla.components.support.utils.ext.isLandscape
-import mozilla.components.ui.colors.NovaColors
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.LocalTabManagementFeatureHelper
@@ -68,15 +69,15 @@ import org.mozilla.fenix.theme.FirefoxTheme
 
 // Rounded corner shape used by all tab items
 val tabContentCardShape: CornerBasedShape
-    @Composable get() = MaterialTheme.shapes.large
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.card)
 
 // The corner radius of a tab card's top outer edge
 val tabCardTopCornerRadius: CornerSize
-    @Composable get() = MaterialTheme.shapes.extraSmall.topStart
+    @Composable get() = CornerSize(ArdiaTokens.Corners.tile)
 
 // The corner radius of a tab card's bottom outer edge
 val tabCardBottomCornerRadius: CornerSize
-    @Composable get() = MaterialTheme.shapes.medium.bottomStart
+    @Composable get() = CornerSize(ArdiaTokens.Corners.tile)
 
 // Rounded shape used for tab thumbnails
 val thumbnailShape: Shape
@@ -95,21 +96,21 @@ val TabHeaderIconTouchTargetSize = 40.dp
 val TabListFirstItemShape: Shape
     @Composable
     get() =
-        MaterialTheme.shapes.medium.copy(
-            bottomStart = CornerSize(0.dp),
-            bottomEnd = CornerSize(0.dp),
+        RoundedCornerShape(
+            topStart = ArdiaTokens.Corners.tile,
+            topEnd = ArdiaTokens.Corners.tile,
         )
 
 val TabListLastItemShape: Shape
     @Composable
     get() =
-        MaterialTheme.shapes.medium.copy(
-            topStart = CornerSize(0.dp),
-            topEnd = CornerSize(0.dp),
+        RoundedCornerShape(
+            bottomStart = ArdiaTokens.Corners.tile,
+            bottomEnd = ArdiaTokens.Corners.tile,
         )
 
 val TabListSingleItemShape: Shape
-    @Composable get() = MaterialTheme.shapes.medium
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.tile)
 
 val TabListBorderMiddleItemShape: Shape
     @Composable get() = RectangleShape
@@ -121,7 +122,7 @@ val tablistItemThumbnailBorder: BorderStroke
     get() =
         BorderStroke(
             width = AcornLayout.AcornBorder.default,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            color = ardiaPanelBorderColor(),
         )
 
 /**
@@ -138,7 +139,7 @@ data class TabListShapeInfo(
 @Composable
 internal fun BoxScope.MediaPlaybackIndicator(isMediaActive: Boolean) {
     if (isMediaActive) {
-        val scrimColor = NovaColors.Gray75
+        val scrimColor = Color.Black
         val height = FirefoxTheme.layout.size.static800
         val bottomToTopGradient = Brush.verticalGradient(colors = listOf(scrimColor.copy(alpha = 0f), scrimColor))
 
@@ -163,7 +164,7 @@ internal fun BoxScope.MediaPlaybackIndicator(isMediaActive: Boolean) {
                     .padding(FirefoxTheme.layout.space.static100)
                     .testTag(TabsTrayTestTag.TAB_ITEM_MEDIA_INDICATOR),
             shape = RoundedCornerShape(AcornCorners.full),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+            colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
         ) {
             Icon(
                 painter = painterResource(id = iconsR.drawable.mozac_ic_audio_24),
@@ -229,13 +230,7 @@ fun Modifier.tabItemClickable(
 private val clickRipple: Indication
     @Composable
     get() =
-        ripple(
-            color =
-                when (isSystemInDarkTheme()) {
-                    true -> NovaColors.White
-                    false -> NovaColors.Black
-                }
-        )
+        ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
 /**
  * The width to height ratio of the tab grid item. In landscape mode, the width to height ratio is 1:1 and in portrait
@@ -453,6 +448,6 @@ fun tabGridItemContainerColor(selectionState: TabsTrayItemSelectionState): Color
     return if (selectionState.isSelected) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceBright
+        ardiaPanelColor()
     }
 }

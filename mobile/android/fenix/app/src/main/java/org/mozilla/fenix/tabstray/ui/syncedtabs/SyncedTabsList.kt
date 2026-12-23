@@ -42,6 +42,7 @@ import mozilla.components.browser.storage.sync.TabEntry
 import mozilla.components.compose.base.annotation.FlexibleWindowLightDarkPreview
 import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.modifier.dashedBorder
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.feature.syncedtabs.view.SyncedTabsView
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
@@ -185,7 +186,7 @@ private fun syncedTabsSectionContent(
                 val itemModifier =
                     Modifier.padding(horizontal = 16.dp)
                         .clip(shape = itemShape)
-                        .background(color = MaterialTheme.colorScheme.surfaceBright)
+                        .background(color = ardiaPanelColor())
                         .fillMaxWidth()
 
                 Column(modifier = itemModifier) {
@@ -315,7 +316,7 @@ private fun SyncedTabsNoTabsItem() {
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
     ) {
         Text(
             text = stringResource(R.string.synced_tabs_no_open_tabs),

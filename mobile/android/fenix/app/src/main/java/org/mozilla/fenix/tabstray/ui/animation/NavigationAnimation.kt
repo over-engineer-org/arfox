@@ -7,20 +7,22 @@ package org.mozilla.fenix.tabstray.ui.animation
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.ui.unit.IntOffset
 import androidx.navigation3.scene.Scene
 import androidx.navigationevent.NavigationEvent
+import mozilla.components.compose.base.theme.ArdiaTokens
 import org.mozilla.fenix.tabstray.navigation.TabManagerNavDestination
 
-/** Value representing the animation curve's spring stiffness. */
-private const val ANIMATION_STIFFNESS = 150f
-
-/** An animation spec with spring animation curve. */
-private val SpringAnimationSpec: FiniteAnimationSpec<IntOffset> = spring(stiffness = ANIMATION_STIFFNESS)
+/** Ardia ease-in-out transition for rare full-screen navigation. */
+private val ArdiaNavigationSpec: FiniteAnimationSpec<IntOffset> =
+    tween(
+        durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+        easing = ArdiaTokens.Motion.easeInOut,
+)
 
 private val EnteringTransitionDirection = AnimatedContentTransitionScope.SlideDirection.Start
 
@@ -36,11 +38,11 @@ private typealias TabManagerScene = Scene<TabManagerNavDestination>
 internal fun defaultTransitionSpec(): AnimatedContentTransitionScope<TabManagerScene>.() -> ContentTransform = {
     slideIntoContainer(
         towards = EnteringTransitionDirection,
-        animationSpec = SpringAnimationSpec,
+        animationSpec = ArdiaNavigationSpec,
     ) togetherWith
         slideOutOfContainer(
             towards = EnteringTransitionDirection,
-            animationSpec = SpringAnimationSpec,
+            animationSpec = ArdiaNavigationSpec,
         )
 }
 
@@ -53,11 +55,11 @@ internal fun defaultTransitionSpec(): AnimatedContentTransitionScope<TabManagerS
 internal fun popTransitionSpec(): AnimatedContentTransitionScope<TabManagerScene>.() -> ContentTransform = {
     slideIntoContainer(
         towards = LeavingTransitionDirection,
-        animationSpec = SpringAnimationSpec,
+        animationSpec = ArdiaNavigationSpec,
     ) togetherWith
         slideOutOfContainer(
             towards = LeavingTransitionDirection,
-            animationSpec = SpringAnimationSpec,
+            animationSpec = ArdiaNavigationSpec,
         )
 }
 

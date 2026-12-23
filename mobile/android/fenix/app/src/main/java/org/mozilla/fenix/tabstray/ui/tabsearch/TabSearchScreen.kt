@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSearchBarState
@@ -50,6 +49,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.annotation.FlexibleWindowLightDarkPreview
 import mozilla.components.compose.base.button.IconButton
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.searchbar.TopSearchBar
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
@@ -234,7 +234,7 @@ private fun TabItemSearchResult(
         modifier =
             Modifier.clip(shape)
                 .widthIn(max = FirefoxTheme.layout.size.containerMaxWidth)
-                .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                .background(ardiaPanelColor())
                 .testTag(tag = TabsTrayTestTag.TAB_ITEM_ROOT),
         faviconPainter = faviconPainter,
         onClick = { onSearchResultClicked(tab) },

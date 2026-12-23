@@ -107,7 +107,7 @@ private fun EmptyTabGroupsPage(modifier: Modifier = Modifier) {
                 painter = painterResource(id = iconsR.drawable.mozac_ic_tab_group_24),
                 contentDescription = null,
                 modifier = Modifier.size(72.dp),
-                tint = MaterialTheme.colorScheme.surfaceContainerHighest,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f),
             )
 
             Spacer(modifier = Modifier.height(8.dp))

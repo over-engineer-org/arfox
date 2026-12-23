@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import mozilla.components.browser.state.state.createTab
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.tabgroups.TabGroupRow
 import org.mozilla.fenix.tabstray.data.TabGroupTheme
 import org.mozilla.fenix.tabstray.data.TabsTrayItem
@@ -54,7 +55,7 @@ fun TabGroupList(
     onDeleteTabGroupClick: (TabsTrayItem.TabGroup) -> Unit,
 ) {
     Box(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
@@ -94,7 +95,7 @@ fun TabGroupList(
                                         focusEnabled = true,
                                     ),
                             )
-                            .background(MaterialTheme.colorScheme.surfaceBright),
+                            .background(ardiaPanelColor()),
                     selectionState = selectionState,
                     trailingContent = {
                         TabGroupMenuButton(

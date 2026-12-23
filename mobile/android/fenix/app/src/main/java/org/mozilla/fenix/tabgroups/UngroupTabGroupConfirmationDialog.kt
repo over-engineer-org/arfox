@@ -81,7 +81,7 @@ fun UngroupTabGroupConfirmationDialog(
                             .toggleable(
                                 value = dontAskAgain,
                                 interactionSource = null,
-                                indication = ripple(),
+                                indication = ripple(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
                                 role = Role.Checkbox,
                                 onValueChange = { dontAskAgain = it },
                             )

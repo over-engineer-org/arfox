@@ -48,6 +48,7 @@ import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.data.createTab
 import org.mozilla.fenix.tabstray.telemetry.OnTabClose
 import org.mozilla.fenix.tabstray.telemetry.TabCloseType
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.theme.FirefoxTheme
 
 private val ThumbnailWidth = 78.dp
@@ -129,7 +130,7 @@ private fun TabContent(
         if (selectionState.isSelected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceBright
+            ardiaPanelColor()
         }
     Row(
         modifier =

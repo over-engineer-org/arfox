@@ -49,6 +49,7 @@ import mozilla.components.compose.base.menu.MenuItem
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.base.theme.ThemedValue
 import mozilla.components.compose.base.theme.ThemedValueProvider
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.ui.icons.R as iconsR
 import mozilla.components.ui.tabcounter.TabCounter
 import org.mozilla.fenix.R
@@ -236,7 +237,7 @@ private fun TabPageBanner(
             shouldShowTabGroupsPage = shouldShowTabGroupsPage,
         )
 
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Surface(color = ardiaPanelColor()) {
         PrimaryTabRow(
             selectedTabIndex = selectedTabIndex,
             modifier = Modifier.fillMaxWidth().windowInsetsPadding(insets = TopAppBarDefaults.windowInsets),
@@ -434,7 +435,7 @@ private fun MultiSelectBanner(
                         stringResource(R.string.tab_tray_multi_select_title, selectedTabCount)
                     },
                 modifier = Modifier.testTag(TabsTrayTestTag.SELECTION_COUNTER),
-                style = FirefoxTheme.typography.headline6,
+                style = FirefoxTheme.typography.headline8,
             )
         },
         navigationIcon = {
@@ -494,7 +495,7 @@ private fun MultiSelectBanner(
         expandedHeight = RowHeight,
         colors =
             TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                containerColor = ardiaPanelColor(),
                 actionIconContentColor = buttonTint,
             ),
     )

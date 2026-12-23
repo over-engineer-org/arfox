@@ -7,8 +7,10 @@ package org.mozilla.fenix.tabstray.ui.fab
 import androidx.annotation.DrawableRes
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -48,6 +50,9 @@ import mozilla.components.compose.base.menu.DropdownMenu
 import mozilla.components.compose.base.menu.MenuItem
 import mozilla.components.compose.base.modifier.animateRotation
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -91,8 +96,8 @@ internal fun TabManagerFloatingToolbar(
     AnimatedVisibility(
         visible = state.isFloatingToolbarVisible,
         modifier = modifier,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(tween(ArdiaTokens.Motion.DOCK_MS, easing = ArdiaTokens.Motion.easeOutCubic)),
+        exit = fadeOut(tween(ArdiaTokens.Motion.HOVER_OUT_MS, easing = ArdiaTokens.Motion.easeInOut)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.static200),
@@ -185,10 +190,11 @@ private fun FloatingToolbarActions(
         shape = CircleShape,
         colors =
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                containerColor = ardiaPanelColor(),
                 contentColor = MaterialTheme.colorScheme.onSurface,
             ),
-        elevation = CardDefaults.elevatedCardElevation(defaultElevation = 6.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
     ) {
         Row(
             modifier = Modifier.padding(all = FirefoxTheme.layout.space.static100),

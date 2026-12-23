@@ -49,6 +49,7 @@ import mozilla.components.compose.base.cfr.CFRTooltip
 import mozilla.components.compose.base.cfr.IndicatorDirection
 import mozilla.components.compose.base.cfr.rememberCFRPositionProvider
 import mozilla.components.compose.base.cfr.rememberCFRState
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.compose.list.ExpandableListHeader
@@ -95,7 +96,7 @@ fun InactiveTabsList(
     Card(
         colors =
             CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                containerColor = ardiaPanelColor(),
                 contentColor = MaterialTheme.colorScheme.secondary,
             ),
         shape = MaterialTheme.shapes.medium,
@@ -238,7 +239,7 @@ private fun InactiveTabsSubHeader(
 ) {
     Row(
         modifier =
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp),
+            Modifier.fillMaxWidth().background(ardiaPanelColor()).padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -277,7 +278,7 @@ private fun InactiveTabsAutoClosePrompt(
     Card(
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
         border =
             BorderStroke(
                 width = 1.dp,
