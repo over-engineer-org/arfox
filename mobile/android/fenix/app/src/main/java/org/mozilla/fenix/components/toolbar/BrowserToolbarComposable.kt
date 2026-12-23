@@ -142,10 +142,10 @@ class BrowserToolbarComposable(
                                 // Toolbar background
                                 surface = customColors.value?.toolbarColor?.let { Color(it) } ?: materialColors.surface,
                                 // Page origin background
-                                surfaceContainerHighest =
+                                surfaceVariant =
                                     when (customTabSession) {
                                         // show a different background only for normal tabs
-                                        null -> materialColors.surfaceContainerHighest
+                                        null -> materialColors.surfaceVariant
                                         else ->
                                             customColors.value?.toolbarColor?.let { Color(it) }
                                                 ?: materialColors.surface

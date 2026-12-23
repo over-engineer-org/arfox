@@ -27,11 +27,11 @@ import mozilla.components.compose.browser.toolbar.store.ToolbarGravity.Bottom
 import mozilla.components.compose.browser.toolbar.store.ToolbarGravity.Top
 import mozilla.components.support.utils.KeyboardState
 import mozilla.components.support.utils.keyboardAsState
+import mozilla.components.compose.base.theme.ArdiaTokens
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
 
-private const val NAVBAR_VISIBILITY_ANIMATION_MS = 150
 
 /**
  * A wrapper over the [NavigationBar] composable that provides enhanced customization and lifecycle-aware integration.
@@ -130,12 +130,12 @@ class BrowserNavigationBar(
                 enter =
                     expandVertically(
                         expandFrom = Alignment.Top,
-                        animationSpec = tween(durationMillis = NAVBAR_VISIBILITY_ANIMATION_MS),
+                        animationSpec = tween(durationMillis = ArdiaTokens.Motion.PEEK_MS, easing = ArdiaTokens.Motion.easeOutCubic),
                     ),
                 exit =
                     shrinkVertically(
                         shrinkTowards = Alignment.Top,
-                        animationSpec = tween(durationMillis = NAVBAR_VISIBILITY_ANIMATION_MS),
+                        animationSpec = tween(durationMillis = ArdiaTokens.Motion.PEEK_MS, easing = ArdiaTokens.Motion.easeOutCubic),
                     ),
             ) {
                 FirefoxTheme {

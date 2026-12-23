@@ -79,6 +79,7 @@ import mozilla.components.feature.tabs.TabsUseCases
 import mozilla.components.support.utils.KeyboardState
 import mozilla.components.support.utils.keyboardAsState
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.theme.ArdiaTokens
 import org.mozilla.fenix.GleanMetrics.TabStrip as TabStripMetrics
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.AppStore
@@ -90,7 +91,6 @@ import org.mozilla.fenix.tabstray.browser.compose.createListReorderState
 import org.mozilla.fenix.tabstray.browser.compose.detectListPressAndDrag
 import org.mozilla.fenix.theme.FirefoxTheme
 
-private const val TAB_STRIP_VISIBILITY_ANIMATION_MS = 150
 
 private val minTabStripItemWidth = 130.dp
 private val maxTabStripItemWidth = 280.dp
@@ -173,12 +173,12 @@ fun TabStrip(
         enter =
             expandVertically(
                 expandFrom = Alignment.Bottom,
-                animationSpec = tween(durationMillis = TAB_STRIP_VISIBILITY_ANIMATION_MS),
+                animationSpec = tween(durationMillis = ArdiaTokens.Motion.PEEK_MS, easing = ArdiaTokens.Motion.easeOutCubic),
             ),
         exit =
             shrinkVertically(
                 shrinkTowards = Alignment.Bottom,
-                animationSpec = tween(durationMillis = TAB_STRIP_VISIBILITY_ANIMATION_MS),
+                animationSpec = tween(durationMillis = ArdiaTokens.Motion.PEEK_MS, easing = ArdiaTokens.Motion.easeOutCubic),
             ),
     ) {
         TabStripContent(
