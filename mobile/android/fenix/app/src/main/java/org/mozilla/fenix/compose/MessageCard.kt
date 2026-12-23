@@ -7,7 +7,6 @@ package org.mozilla.fenix.compose
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.Banner
 import mozilla.components.compose.base.BannerColors
 import mozilla.components.compose.base.theme.PreviewThemeProvider
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.service.nimbus.messaging.Message
 import org.mozilla.fenix.R
@@ -55,7 +55,7 @@ fun MessageCard(
             positiveButtonText = buttonText,
             positiveOnClick = onClick,
             colors = bannerColors,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            border = BorderStroke(1.dp, ardiaPanelBorderColor()),
             onCloseButtonClick = onCloseButtonClick,
         )
     }

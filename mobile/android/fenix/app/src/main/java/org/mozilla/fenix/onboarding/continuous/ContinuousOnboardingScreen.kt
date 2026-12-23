@@ -40,6 +40,7 @@ import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.onboarding.view.Action
 import org.mozilla.fenix.onboarding.view.OnboardingPageState
@@ -128,7 +129,7 @@ private fun CardContent(
 
     Card(
         modifier = Modifier.widthIn(max = maxCardWidth).fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
     ) {
         IconButton(
             onClick = {

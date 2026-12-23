@@ -41,6 +41,7 @@ import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.downloads.listscreen.DownloadsListTestTag
 import org.mozilla.fenix.theme.FirefoxTheme
@@ -68,7 +69,7 @@ fun DownloadSearchField(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
                 Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
+                    .background(ardiaPanelColor(), MaterialTheme.shapes.small)
                     .fillMaxWidth(),
         ) {
             IconButton(

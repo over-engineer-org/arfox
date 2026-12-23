@@ -5,7 +5,6 @@
 package org.mozilla.fenix.components.menu.compose
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -53,11 +52,12 @@ import mozilla.components.compose.base.list.IconListItem
 import mozilla.components.compose.base.list.TextListItem
 import mozilla.components.compose.base.modifier.thenConditional
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
-import org.mozilla.fenix.utils.DURATION_MS_MAIN_MENU_ITEM
 
-private val MENU_ITEM_HEIGHT_WITHOUT_DESC = 52.dp
+private val MENU_ITEM_HEIGHT_WITHOUT_DESC = 48.dp
 
 private val MENU_ITEM_HEIGHT_WITH_DESC = 56.dp
 
@@ -144,7 +144,7 @@ internal fun MenuItem(
                 }
                 .wrapContentSize()
                 .clip(shape = MaterialTheme.shapes.extraSmall)
-                .background(color = MaterialTheme.colorScheme.surfaceBright),
+                .background(color = ardiaPanelColor()),
         labelModifier = labelModifier,
         colors =
             ListItemDefaults.colors(
@@ -211,7 +211,7 @@ internal fun MenuTextItem(
         modifier =
             modifier
                 .clip(shape = MaterialTheme.shapes.extraSmall)
-                .background(color = MaterialTheme.colorScheme.surfaceBright),
+                .background(color = ardiaPanelColor()),
         iconPainter = iconPainter,
         onClick = onClick,
     )
@@ -250,7 +250,7 @@ internal fun MenuBadgeItem(
                 .thenConditional(Modifier.semantics { disabled() }) { !enabled }
                 .semantics { disabled() }
                 .clip(shape = MaterialTheme.shapes.extraSmall)
-                .background(color = MaterialTheme.colorScheme.surfaceBright)
+                .background(color = ardiaPanelColor())
                 .padding(
                     horizontal = FirefoxTheme.layout.space.static200,
                     vertical = FirefoxTheme.layout.space.static100,
@@ -321,15 +321,15 @@ internal fun ExpandableMenuItemAnimation(
                 expandFrom = Alignment.Top,
                 animationSpec =
                     tween(
-                        durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                        easing = LinearEasing,
+                        durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+                        easing = ArdiaTokens.Motion.easeInOut,
                     ),
             ) +
                 fadeIn(
                     animationSpec =
                         tween(
-                            durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                            easing = LinearEasing,
+                            durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+                            easing = ArdiaTokens.Motion.easeInOut,
                         )
                 ),
         exit =
@@ -337,15 +337,15 @@ internal fun ExpandableMenuItemAnimation(
                 shrinkTowards = Alignment.Top,
                 animationSpec =
                     tween(
-                        durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                        easing = LinearEasing,
+                        durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+                        easing = ArdiaTokens.Motion.easeInOut,
                     ),
             ) +
                 fadeOut(
                     animationSpec =
                         tween(
-                            durationMillis = DURATION_MS_MAIN_MENU_ITEM,
-                            easing = LinearEasing,
+                            durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+                            easing = ArdiaTokens.Motion.easeInOut,
                         )
                 ),
     ) {

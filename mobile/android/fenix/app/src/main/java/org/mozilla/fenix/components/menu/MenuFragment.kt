@@ -21,8 +21,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CornerSize
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,6 +58,7 @@ import kotlin.getValue
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.menu.Menu
 import mozilla.components.compose.menu.data.MenuAttribution
 import mozilla.components.compose.menu.store.MenuAction as MenuStoreAction
@@ -268,9 +268,9 @@ class MenuFragment : BottomSheetDialogFragment() {
                         ),
                     snackbarHostState = snackbarHostState,
                     cornerShape =
-                        MaterialTheme.shapes.extraLarge.copy(
-                            bottomStart = CornerSize(0.dp),
-                            bottomEnd = CornerSize(0.dp),
+                        RoundedCornerShape(
+                            topStart = ArdiaTokens.Corners.sheet,
+                            topEnd = ArdiaTokens.Corners.sheet,
                         ),
                 ) {
                     Menu(

@@ -41,6 +41,7 @@ import mozilla.components.compose.base.LinkText
 import mozilla.components.compose.base.LinkTextState
 import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.ui.animation.AnimatedIllustration
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.compose.ScrollIndicator
 import org.mozilla.fenix.nimbus.FxNimbus
@@ -67,7 +68,7 @@ fun TermsOfServiceOnboardingPage(
     eventHandler: OnboardingTermsOfServiceEventHandler,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
         elevation = CardDefaults.cardElevation(if (!pageState.isSmallDevice) 6.dp else 0.dp),
     ) {
         val verticalPadding = if (pageState.isSmallDevice) 0.dp else FirefoxTheme.layout.space.static300

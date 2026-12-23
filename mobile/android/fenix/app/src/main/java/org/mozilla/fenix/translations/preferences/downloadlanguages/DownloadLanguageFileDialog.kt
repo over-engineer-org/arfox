@@ -35,6 +35,7 @@ import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.feature.downloads.DefaultFileSizeFormatter
 import mozilla.components.feature.downloads.FileSizeFormatter
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
 
@@ -65,7 +66,7 @@ fun DownloadLanguageFileDialog(
         Column(
             modifier =
                 Modifier.background(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = ardiaPanelColor(),
                         shape = MaterialTheme.shapes.small,
                     )
                     .padding(16.dp)

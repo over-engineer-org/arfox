@@ -56,7 +56,7 @@ import mozilla.components.compose.base.LinkText
 import mozilla.components.compose.base.LinkTextState
 import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.button.OutlinedButton
-import mozilla.components.ui.colors.NovaColors
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.compose.ScrollIndicator
 import org.mozilla.fenix.nimbus.MarketingCardVariant
@@ -84,7 +84,7 @@ fun MarketingDataOnboardingPage(
     onMarketingDataSkipClick: () -> Unit,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
         elevation = CardDefaults.cardElevation(if (!state.isSmallDevice) 6.dp else 0.dp),
     ) {
         val verticalPadding = if (state.isSmallDevice) 0.dp else FirefoxTheme.layout.space.static300
@@ -267,7 +267,7 @@ private fun PrimaryButton(
                 },
             icon = painterResource(id = R.drawable.ic_favourite_filled),
             iconModifier = Modifier.size(16.dp),
-            iconTint = NovaColors.Red40,
+            iconTint = MaterialTheme.colorScheme.error,
             onClick = hapticOnClick { onMarketingDataContinueClick(true) },
         )
     }

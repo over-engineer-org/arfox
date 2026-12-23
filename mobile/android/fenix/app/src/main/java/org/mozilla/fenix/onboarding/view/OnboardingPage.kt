@@ -39,6 +39,7 @@ import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.button.OutlinedButton
 import mozilla.components.compose.base.utils.parseHtml
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.compose.ScrollIndicator
 import org.mozilla.fenix.theme.FirefoxTheme
@@ -86,7 +87,7 @@ private fun CardView(
     isSmallDevice: Boolean,
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
         elevation = CardDefaults.cardElevation(if (!pageState.isSmallDevice) 6.dp else 0.dp),
     ) {
         val verticalPadding = if (isSmallDevice) 0.dp else FirefoxTheme.layout.space.static300

@@ -5,6 +5,8 @@
 package org.mozilla.fenix.trackingprotection
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.modifier.thenConditional
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
@@ -44,15 +49,13 @@ fun TrackersBlockedCard(
     modifier: Modifier = Modifier,
     onPrivacyReportTapped: (() -> Unit)? = null,
 ) {
-    val shape = MaterialTheme.shapes.extraLarge
+    val shape = RoundedCornerShape(ArdiaTokens.Corners.card)
     Row(
         modifier =
             modifier
                 .testTag(PROTECTION_STATUS_PILL_TEST_TAG)
-                .background(
-                    color = MaterialTheme.colorScheme.surfaceBright,
-                    shape = shape,
-                )
+                .background(color = ardiaPanelColor(), shape = shape)
+                .border(1.dp, ardiaPanelBorderColor(), shape)
                 .clip(shape)
                 .thenConditional(
                     Modifier.clickable { onPrivacyReportTapped?.invoke() },

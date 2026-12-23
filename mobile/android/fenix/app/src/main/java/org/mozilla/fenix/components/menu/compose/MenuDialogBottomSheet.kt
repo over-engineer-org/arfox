@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -21,8 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
-import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.BottomSheetHandle
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelColor
 
 /**
  * The menu dialog bottom sheet.
@@ -41,9 +42,9 @@ fun MenuDialogBottomSheet(
     menuHandleState: MenuHandleState,
     snackbarHostState: SnackbarHostState,
     cornerShape: Shape =
-        MaterialTheme.shapes.large.copy(
-            bottomStart = CornerSize(0.dp),
-            bottomEnd = CornerSize(0.dp),
+        RoundedCornerShape(
+            topStart = ArdiaTokens.Corners.sheet,
+            topEnd = ArdiaTokens.Corners.sheet,
         ),
     content: @Composable () -> Unit,
 ) {
@@ -51,7 +52,7 @@ fun MenuDialogBottomSheet(
         Column(
             modifier =
                 Modifier.background(
-                        color = MaterialTheme.colorScheme.surface,
+                        color = ardiaPanelColor(),
                         shape = cornerShape,
                     )
                     .nestedScroll(rememberNestedScrollInteropConnection())
@@ -83,9 +84,9 @@ private fun MenuBottomSheetHandle(
     contentDescription: String,
     isMenuDragBarDark: Boolean = false,
     cornerShape: Shape =
-        MaterialTheme.shapes.large.copy(
-            bottomStart = CornerSize(0.dp),
-            bottomEnd = CornerSize(0.dp),
+        RoundedCornerShape(
+            topStart = ArdiaTokens.Corners.sheet,
+            topEnd = ArdiaTokens.Corners.sheet,
         ),
 ) {
     Column(

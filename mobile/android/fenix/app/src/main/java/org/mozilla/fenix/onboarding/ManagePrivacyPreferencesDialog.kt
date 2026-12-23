@@ -41,6 +41,7 @@ import mozilla.components.compose.base.annotation.FlexibleWindowPreview
 import mozilla.components.compose.base.button.TextButton
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.onboarding.store.PrivacyPreferencesAction
 import org.mozilla.fenix.onboarding.store.PrivacyPreferencesStore
@@ -64,7 +65,7 @@ fun ManagePrivacyPreferencesDialog(
         properties = DialogProperties(dismissOnClickOutside = false),
     ) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+            colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
             shape = MaterialTheme.shapes.small,
         ) {
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {

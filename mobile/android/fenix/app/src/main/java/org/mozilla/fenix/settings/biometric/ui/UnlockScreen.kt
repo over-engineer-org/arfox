@@ -4,22 +4,20 @@
 
 package org.mozilla.fenix.settings.biometric.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -29,9 +27,9 @@ import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.button.TextButton
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
-import mozilla.components.compose.base.utils.getResolvedAttrResId
 import org.mozilla.fenix.R
 import org.mozilla.fenix.ext.isLargeWindow
+import org.mozilla.fenix.home.ui.WordmarkAndLogo
 import org.mozilla.fenix.theme.FirefoxTheme
 
 private const val FILL_WIDTH_LARGE_WINDOW = 0.5f
@@ -86,22 +84,10 @@ private fun Header(title: String) {
 
 @Composable
 private fun Logo() {
-    Row(
-        modifier = Modifier.padding(32.dp).height(62.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Image(
-            modifier = Modifier.padding(end = 14.dp),
-            painter = painterResource(getResolvedAttrResId(R.attr.fenixWordmarkLogo)),
-            contentDescription = null,
-        )
-
-        Image(
-            modifier = Modifier.height(28.dp),
-            painter = painterResource(getResolvedAttrResId(R.attr.fenixWordmarkText)),
-            contentDescription = stringResource(R.string.app_name),
-        )
-    }
+    WordmarkAndLogo(
+        wordmarkTextColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(32.dp),
+    )
 }
 
 @Composable

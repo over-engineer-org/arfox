@@ -53,6 +53,7 @@ import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.service.fxa.manager.AccountState
 import mozilla.components.service.fxa.store.SyncState
 import mozilla.components.support.base.log.logger.Logger
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.components
 import org.mozilla.fenix.nimbus.FxNimbus
@@ -455,7 +456,7 @@ private fun OnboardingBackground(isVisible: Boolean, isSolidBackground: Boolean)
 
     val backgroundModifier =
         if (isSolidBackground) {
-            Modifier.background(color = MaterialTheme.colorScheme.surfaceBright)
+            Modifier.background(color = ardiaPanelColor())
         } else {
             Modifier.paint(
                 painter = painterResource(R.drawable.nova_onboarding_background),
