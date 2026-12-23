@@ -40,7 +40,7 @@
                 android:text="@string/mozac_feature_prompts_no_more_dialogs"
                 android:visibility="gone"
                 tools:visibility="visible"
-                android:textColor="#aaa"/>
+                android:textColor="?android:attr/textColorSecondary"/>
 
     </LinearLayout>
 </ScrollView>

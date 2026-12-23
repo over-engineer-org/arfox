@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -54,6 +55,8 @@ import mozilla.components.compose.base.annotation.FlexibleWindowLightDarkPreview
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.textfield.rememberSyncedTextFieldState
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.ui.icons.R as iconsR
 
 // Material3's min and max search bar widths, which it keeps internal.
@@ -106,8 +109,11 @@ fun TopSearchBar(
     placeholder: @Composable (() -> Unit)? = null,
     leadingIcon: @Composable (() -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
-    shape: Shape = SearchBarDefaults.inputFieldShape,
-    colors: SearchBarColors = SearchBarDefaults.colors(),
+    shape: Shape = RoundedCornerShape(ArdiaTokens.Corners.field),
+    colors: SearchBarColors =
+        SearchBarDefaults.colors(
+            containerColor = ardiaPanelColor(),
+        ),
     tonalElevation: Dp = SearchBarDefaults.TonalElevation,
     shadowElevation: Dp = SearchBarDefaults.ShadowElevation,
     windowInsets: WindowInsets = SearchBarDefaults.windowInsets,
@@ -118,7 +124,7 @@ fun TopSearchBar(
 
     Surface(
         modifier = modifier.fillMaxWidth().windowInsetsPadding(windowInsets).semantics { isTraversalGroup = true },
-        color = SearchBarDefaults.appBarWithSearchColors(searchBarColors = colors).appBarContainerColor,
+        color = ardiaPanelColor(),
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
     ) {

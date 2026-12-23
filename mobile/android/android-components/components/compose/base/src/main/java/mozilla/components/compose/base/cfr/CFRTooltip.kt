@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -76,6 +77,8 @@ import mozilla.components.compose.base.R
 import mozilla.components.compose.base.button.FilledButton
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.ui.icons.R as iconsR
@@ -583,16 +586,16 @@ object CfrDefaults {
     /** The shape of the CFR */
     @Composable
     fun cfrShape(): Shape {
-        return MaterialTheme.shapes.medium
+        return RoundedCornerShape(ArdiaTokens.Corners.field)
     }
 
     /** Default colors for the CFR */
     @Composable
     fun colors(
-        background: CfrBackground = CfrBackground.Gradient(brush = AcornTheme.gradients.cfr.brush),
-        contentColor: Color = Color.White,
-        titleContentColor: Color = Color.White,
-        dismissButtonColor: Color = Color.White,
+        background: CfrBackground = CfrBackground.Colors(listOf(ardiaPanelColor(), ardiaPanelColor())),
+        contentColor: Color = MaterialTheme.colorScheme.onSurface,
+        titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
+        dismissButtonColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     ) =
         CfrColors(
             background = background,

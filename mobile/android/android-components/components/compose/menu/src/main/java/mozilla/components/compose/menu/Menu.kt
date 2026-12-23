@@ -4,6 +4,7 @@
 
 package mozilla.components.compose.menu
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +33,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.menu.data.BannerMenuItem
 import mozilla.components.compose.menu.data.MenuAttribution
 import mozilla.components.compose.menu.data.MenuItemsGroup
@@ -62,8 +67,10 @@ fun Menu(
     onHeaderDarkBackgroundChanged: ((Boolean) -> Unit)? = null,
 ) {
     Surface(
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.padding(horizontal = ArdiaTokens.Spacing.page),
+        shape = RoundedCornerShape(ArdiaTokens.Corners.panel),
+        color = ardiaPanelColor(),
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
     ) {
         val onInteraction: (MenuEvent) -> Unit = remember(store) { { store.dispatch(it) } }
         val menuState by store.observeAsComposableState { it }

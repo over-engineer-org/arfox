@@ -6,6 +6,7 @@ package mozilla.components.compose.browser.toolbar
 
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,7 +99,8 @@ fun BrowserEditToolbar(
                         .padding(all = 8.dp)
                         .height(48.dp)
                         .clip(shape = CircleShape)
-                        .background(color = MaterialTheme.colorScheme.surfaceContainerHighest),
+                        .background(color = MaterialTheme.colorScheme.surfaceVariant)
+                        .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = CircleShape),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ActionContainer(

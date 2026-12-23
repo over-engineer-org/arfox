@@ -6,11 +6,12 @@ package mozilla.components.compose.base.snackbar
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar as M3Snackbar
 import androidx.compose.material3.SnackbarData as M3SnackbarData
-import androidx.compose.material3.SnackbarDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarVisuals as M3SnackbarVisuals
 import androidx.compose.material3.SwipeToDismissBox
@@ -33,6 +34,9 @@ import mozilla.components.compose.base.R
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.button.TextButton
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaToastColor
+import mozilla.components.compose.base.theme.ardiaToastContentColor
 import mozilla.components.compose.base.theme.ThemedValue
 import mozilla.components.compose.base.theme.ThemedValueProvider
 import mozilla.components.ui.icons.R as iconsR
@@ -87,6 +91,11 @@ fun Snackbar(
         M3Snackbar(
             modifier =
                 modifier.padding(SnackbarPadding).semantics { testTagsAsResourceId = true }.testTag(SNACKBAR_TEST_TAG),
+            shape = RoundedCornerShape(ArdiaTokens.Corners.field),
+            containerColor = ardiaToastColor(),
+            contentColor = ardiaToastContentColor(),
+            actionContentColor = MaterialTheme.colorScheme.primary,
+            dismissActionContentColor = ardiaToastContentColor(),
             action = actionComposable,
             dismissAction = dismissActionComposable,
             actionOnNewLine = actionOnNewLine,
@@ -119,7 +128,7 @@ private fun SnackbarAction(actionLabel: String, onClick: () -> Unit) {
         text = actionLabel,
         onClick = onClick,
         modifier = Modifier.testTag(SNACKBAR_BUTTON_TEST_TAG),
-        colors = ButtonDefaults.textButtonColors(contentColor = SnackbarDefaults.actionColor),
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary),
     )
 }
 

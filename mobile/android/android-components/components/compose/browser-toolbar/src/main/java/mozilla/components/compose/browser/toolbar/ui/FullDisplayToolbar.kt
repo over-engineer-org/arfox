@@ -5,6 +5,7 @@
 package mozilla.components.compose.browser.toolbar.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -114,7 +115,12 @@ internal fun FullDisplayToolbar(
                             )
                             .height(48.dp)
                             .background(
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shape = CircleShape,
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant,
                                 shape = CircleShape,
                             )
                             .padding(

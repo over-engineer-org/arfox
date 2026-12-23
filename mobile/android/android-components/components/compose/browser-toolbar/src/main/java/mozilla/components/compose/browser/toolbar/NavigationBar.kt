@@ -22,6 +22,7 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.browser.menu2.R as menu2R
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.base.theme.acornPrivateColorScheme
 import mozilla.components.compose.base.theme.privateColorPalette
 import mozilla.components.compose.browser.toolbar.concept.Action
@@ -70,7 +71,10 @@ fun NavigationBar(
             ActionContainer(
                 actions = actions,
                 onInteraction = onInteraction,
-                modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().align(Alignment.Center),
+                modifier =
+                    Modifier.padding(horizontal = ArdiaTokens.Spacing.page)
+                        .fillMaxWidth()
+                        .align(Alignment.Center),
                 horizontalArrangement = Arrangement.SpaceBetween,
             )
 
