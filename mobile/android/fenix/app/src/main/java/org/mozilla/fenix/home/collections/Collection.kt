@@ -4,16 +4,16 @@
 
 package org.mozilla.fenix.home.collections
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +32,9 @@ import kotlin.math.abs
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.menu.DropdownMenu
 import mozilla.components.compose.base.menu.MenuItem
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.feature.tab.collections.TabCollection
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
@@ -42,7 +45,7 @@ import org.mozilla.fenix.theme.FirefoxTheme
 
 /** Rectangular shape with all corners rounded used to display a collapsed collection. */
 private val collapsedCollectionShape: Shape
-    @Composable get() = MaterialTheme.shapes.small
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.card)
 
 /**
  * Rectangular shape with only the top corners rounded used to display an expanded collection with other views placed
@@ -51,9 +54,9 @@ private val collapsedCollectionShape: Shape
 private val expandedCollectionShape: Shape
     @Composable
     get() =
-        MaterialTheme.shapes.small.copy(
-            bottomStart = CornerSize(0.dp),
-            bottomEnd = CornerSize(0.dp),
+        RoundedCornerShape(
+            topStart = ArdiaTokens.Corners.card,
+            topEnd = ArdiaTokens.Corners.card,
         )
 
 /**
@@ -90,8 +93,9 @@ fun Collection(
                 )
                 .height(48.dp),
         shape = if (isExpanded) expandedCollectionShape else collapsedCollectionShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
     ) {
         Row(
             modifier = Modifier.fillMaxHeight(),
@@ -110,7 +114,7 @@ fun Collection(
 
             ExpandableListHeader(
                 headerText = collection.title,
-                headerTextStyle = FirefoxTheme.typography.headline7,
+                headerTextStyle = FirefoxTheme.typography.subtitle1,
                 expanded = isExpanded,
             ) {
                 if (isExpanded) {

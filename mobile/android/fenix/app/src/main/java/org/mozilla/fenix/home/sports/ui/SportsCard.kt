@@ -4,21 +4,26 @@
 
 package org.mozilla.fenix.home.sports.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import org.mozilla.fenix.theme.FirefoxTheme
 
 private val sportsCardCornerShape: Shape
-    @Composable get() = MaterialTheme.shapes.large
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.card)
 
 /**
  * A sports card for the sports widget that includes a header and a content slot.
@@ -35,7 +40,7 @@ fun SportsCard(
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = sportsCardCornerShape,
-    colors: CardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+    colors: CardColors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
     contentPadding: PaddingValues =
         PaddingValues(
             start = FirefoxTheme.layout.space.static200,
@@ -49,6 +54,7 @@ fun SportsCard(
         modifier = modifier,
         shape = shape,
         colors = colors,
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
     ) {
         header()
 

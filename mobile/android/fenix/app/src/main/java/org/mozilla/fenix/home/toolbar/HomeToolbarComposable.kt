@@ -10,7 +10,6 @@ import android.speech.RecognizerIntent
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,6 +45,7 @@ import mozilla.components.compose.browser.toolbar.store.ToolbarGravity.Top
 import mozilla.components.compose.browser.toolbar.ui.BrowserToolbarQuery
 import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.support.ktx.util.UrlStringUtils
+import mozilla.components.compose.base.theme.ArdiaTokens
 import org.mozilla.fenix.R
 import org.mozilla.fenix.browser.browsingmode.BrowsingModeManager
 import org.mozilla.fenix.components.AppStore
@@ -208,8 +208,8 @@ internal class HomeToolbarComposable(
                     fadeIn(
                         animationSpec =
                             tween(
-                                durationMillis = 250,
-                                easing = Easing { fraction -> fraction * fraction },
+                                durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+                                easing = ArdiaTokens.Motion.easeOutCubic,
                             )
                     ),
                 exit = addressBarExitTransition(isMiddleSearchEnabled),
@@ -237,8 +237,8 @@ internal class HomeToolbarComposable(
             fadeOut(
                 animationSpec =
                     tween(
-                        durationMillis = 250,
-                        easing = Easing { fraction -> 1f - (1f - fraction) * (1f - fraction) },
+                        durationMillis = ArdiaTokens.Motion.PROFILE_SETTLE_MS,
+                        easing = ArdiaTokens.Motion.easeInOut,
                     )
             )
         }

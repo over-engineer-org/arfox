@@ -4,12 +4,14 @@
 
 package org.mozilla.fenix.home.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +22,11 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.LinkText
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.LinkTextState
 import mozilla.components.compose.base.theme.Theme
 import org.mozilla.fenix.R
@@ -34,7 +40,11 @@ import org.mozilla.fenix.theme.FirefoxTheme
  */
 @Composable
 fun PrivateBrowsingDescription(onLearnMoreClick: () -> Unit) {
-    Surface {
+    Surface(
+        shape = RoundedCornerShape(ArdiaTokens.Corners.card),
+        color = ardiaPanelColor(),
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
+    ) {
         Column(
             modifier =
                 Modifier.padding(horizontal = horizontalMargin)

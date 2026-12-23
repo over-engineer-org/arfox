@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.home.pocket.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +29,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.favicon.Favicon
 import mozilla.components.compose.base.modifier.skeletonLoader
 import mozilla.components.service.pocket.PocketStory
@@ -37,7 +42,6 @@ import mozilla.components.service.pocket.PocketStory.SponsoredContent
 import org.mozilla.fenix.compose.Image
 import org.mozilla.fenix.home.fake.FakeHomepagePreview
 import org.mozilla.fenix.theme.FirefoxTheme
-import org.mozilla.fenix.wallpapers.WallpaperTheme
 
 private val defaultCardContentPadding = 8.dp
 private val imageWidth = 345.dp
@@ -64,15 +68,18 @@ internal fun StoryCard(
             onClick(story, Triple(0, 0, 0))
         },
         modifier = modifier,
-        shape = MaterialTheme.shapes.small,
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        colors = CardDefaults.cardColors(containerColor = WallpaperTheme.cardBackgroundColor),
+        shape = RoundedCornerShape(ArdiaTokens.Corners.card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
     ) {
         Column(modifier = Modifier.padding(all = defaultCardContentPadding)) {
             Image(
                 url = imageUrl,
                 modifier =
-                    Modifier.fillMaxWidth().aspectRatio(imageWidth / imageHeight).clip(MaterialTheme.shapes.small),
+                    Modifier.fillMaxWidth()
+                        .aspectRatio(imageWidth / imageHeight)
+                        .clip(RoundedCornerShape(ArdiaTokens.Corners.tile)),
                 private = false,
                 targetSize = imageWidth,
                 contentScale = ContentScale.Crop,
@@ -89,7 +96,7 @@ internal fun StoryCard(
                     text = story.title,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
-                    style = FirefoxTheme.typography.headline7,
+                    style = FirefoxTheme.typography.subtitle1,
                 )
 
                 var subtitle = ""

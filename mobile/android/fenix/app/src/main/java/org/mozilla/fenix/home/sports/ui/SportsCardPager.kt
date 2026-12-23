@@ -5,7 +5,6 @@
 package org.mozilla.fenix.home.sports.ui
 
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
@@ -49,14 +48,13 @@ import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.theme.ArdiaTokens
 import org.mozilla.fenix.home.sports.SportCardErrorState
 import org.mozilla.fenix.home.sports.SportsCardImpressionSource
 import org.mozilla.fenix.home.sports.SportsCardType
 import org.mozilla.fenix.home.sports.fake.FakeMatchCardScenario
 import org.mozilla.fenix.theme.FirefoxTheme
 
-private const val PAGER_SIZE_ANIMATION_DURATION_MS = 180
-private val PAGER_SIZE_ANIMATION_EASING = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
 // Process-scoped memory of the card (by identity, not index) the user last *swiped* to, so a
 // freshly-built widget (e.g. the homepage of a newly opened tab, or after a config change) opens
@@ -149,8 +147,8 @@ fun SportsCardPager(
                     .animateContentSize(
                         animationSpec =
                             tween(
-                                durationMillis = PAGER_SIZE_ANIMATION_DURATION_MS,
-                                easing = PAGER_SIZE_ANIMATION_EASING,
+                                durationMillis = ArdiaTokens.Motion.HOVER_OUT_MS,
+                                easing = ArdiaTokens.Motion.easeOutCubic,
                             )
                     )
         ) {

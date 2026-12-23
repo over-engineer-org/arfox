@@ -5,6 +5,7 @@
 package org.mozilla.fenix.home.recenttabs.view
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -49,6 +50,9 @@ import mozilla.components.browser.icons.compose.WithIcon
 import mozilla.components.compose.base.menu.DropdownMenu
 import mozilla.components.compose.base.menu.MenuItem
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.utils.inComposePreview
 import mozilla.components.support.ktx.kotlin.trimmed
 import mozilla.components.support.ktx.util.UrlStringUtils
@@ -61,7 +65,6 @@ import org.mozilla.fenix.home.recenttabs.RecentTab
 import org.mozilla.fenix.home.topsites.ui.HomepageCard
 import org.mozilla.fenix.home.topsites.ui.homepageCardImageShape
 import org.mozilla.fenix.theme.FirefoxTheme
-import org.mozilla.fenix.wallpapers.WallpaperTheme
 
 private const val THUMBNAIL_SIZE = 108
 
@@ -77,7 +80,7 @@ private const val THUMBNAIL_SIZE = 108
 fun RecentTabs(
     recentTabs: List<RecentTab>,
     menuItems: List<RecentTabMenuItem>,
-    backgroundColor: Color = WallpaperTheme.cardBackgroundColor,
+    backgroundColor: Color = ardiaPanelColor(),
     onRecentTabClick: (String) -> Unit = {},
 ) {
     Column(
@@ -131,9 +134,9 @@ private fun RecentTabItem(
                     onLongClick = { isMenuExpanded = true },
                 ),
         backgroundColor = backgroundColor,
-        shape = MaterialTheme.shapes.small,
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = null,
+        shape = RoundedCornerShape(ArdiaTokens.Corners.card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
     ) {
         Row(
             modifier =
@@ -166,7 +169,7 @@ private fun RecentTabItem(
                             testTag = "recent.tab.title"
                         },
                     color = MaterialTheme.colorScheme.onSurface,
-                    fontSize = 14.sp,
+                    fontSize = 15.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -189,7 +192,7 @@ private fun RecentTabItem(
                                 testTag = "recent.tab.url"
                             },
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         overflow = TextOverflow.Ellipsis,
                         maxLines = 1,
                     )

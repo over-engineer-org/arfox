@@ -43,6 +43,7 @@ import mozilla.components.compose.base.favicon.Favicon
 import mozilla.components.compose.base.menu.DropdownMenu
 import mozilla.components.compose.base.menu.MenuItem
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.compose.base.utils.inComposePreview
 import mozilla.components.support.ktx.util.UrlStringUtils
 import org.mozilla.fenix.components.components
@@ -52,7 +53,6 @@ import org.mozilla.fenix.home.fake.FakeHomepagePreview.bookmarks
 import org.mozilla.fenix.home.topsites.ui.HomepageCard
 import org.mozilla.fenix.home.topsites.ui.homepageCardImageShape
 import org.mozilla.fenix.theme.FirefoxTheme
-import org.mozilla.fenix.wallpapers.WallpaperTheme
 
 private val imageWidth = 126.dp
 private val imageHeight = 82.dp
@@ -73,7 +73,7 @@ private fun Modifier.getImageModifier(): Modifier =
 fun Bookmarks(
     bookmarks: List<Bookmark>,
     menuItems: List<BookmarksMenuItem>,
-    backgroundColor: Color = WallpaperTheme.cardBackgroundColor,
+    backgroundColor: Color = ardiaPanelColor(),
     onBookmarkClick: (Bookmark) -> Unit = {},
 ) {
     LazyRow(

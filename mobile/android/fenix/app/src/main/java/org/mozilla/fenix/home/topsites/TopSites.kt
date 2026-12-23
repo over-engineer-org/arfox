@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.home.topsites
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -61,6 +63,7 @@ import mozilla.components.compose.base.menu.DropdownMenu
 import mozilla.components.compose.base.menu.MenuItem
 import mozilla.components.compose.base.modifier.rightClickable
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.base.theme.PreviewThemeProvider
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.feature.top.sites.TopSite
@@ -272,7 +275,7 @@ data class TopSiteColors(
         fun colors(
             titleTextColor: Color = MaterialTheme.colorScheme.onSurface,
             sponsoredTextColor: Color = MaterialTheme.colorScheme.onSurface,
-            faviconCardBackgroundColor: Color = MaterialTheme.colorScheme.surfaceBright,
+            faviconCardBackgroundColor: Color = MaterialTheme.colorScheme.surfaceVariant,
         ) =
             TopSiteColors(
                 titleTextColor = titleTextColor,
@@ -295,7 +298,7 @@ data class TopSiteColors(
             return TopSiteColors(
                 titleTextColor = titleTextColor,
                 sponsoredTextColor = sponsoredTextColor,
-                faviconCardBackgroundColor = MaterialTheme.colorScheme.surfaceBright,
+                faviconCardBackgroundColor = MaterialTheme.colorScheme.surfaceVariant,
             )
         }
     }
@@ -499,9 +502,10 @@ private fun TopSiteFaviconCard(
                     testTag = TOP_SITE_CARD_FAVICON
                 }
                 .size(faviconCardSize),
-        shape = CircleShape,
+        shape = RoundedCornerShape(ArdiaTokens.Corners.tile),
         colors = CardDefaults.cardColors(containerColor = backgroundColor),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),

@@ -6,6 +6,7 @@ package org.mozilla.fenix.home.topsites.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
@@ -16,14 +17,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 
-private val cardElevation = 6.dp
+private val cardElevation = 0.dp
 
 private val homepageCardShape: Shape
-    @Composable get() = MaterialTheme.shapes.large
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.card)
 
 val homepageCardImageShape: Shape
-    @Composable get() = MaterialTheme.shapes.medium
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.tile)
 
 /**
  * Card for use on the homepage, with the default style including a border and rounded corner shape.
@@ -41,7 +45,7 @@ internal fun HomepageCard(
     modifier: Modifier = Modifier,
     shape: Shape = homepageCardShape,
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    border: BorderStroke? = BorderStroke(1.dp, ardiaPanelBorderColor()),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     HomepageCard(
@@ -72,9 +76,9 @@ internal fun HomepageCard(
 internal fun HomepageCard(
     modifier: Modifier = Modifier,
     shape: Shape = homepageCardShape,
-    colors: CardColors = CardDefaults.cardColors(),
+    colors: CardColors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = cardElevation),
-    border: BorderStroke? = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    border: BorderStroke? = BorderStroke(1.dp, ardiaPanelBorderColor()),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(

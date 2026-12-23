@@ -5,12 +5,14 @@
 package org.mozilla.fenix.home.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,13 +26,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
 
 private val searchBarShape: Shape
-    @Composable get() = MaterialTheme.shapes.extraLarge
-private val IconBoxSize = 48.dp
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.panel)
+private val IconBoxSize = 40.dp
 
 /**
  * Search bar.
@@ -48,7 +51,8 @@ internal fun SearchBar(
             modifier
                 .width(FirefoxTheme.layout.size.containerMaxWidth)
                 .clip(shape = searchBarShape)
-                .background(color = MaterialTheme.colorScheme.surfaceBright)
+                .background(color = MaterialTheme.colorScheme.surfaceVariant)
+                .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = searchBarShape)
                 .clickable { onClick() }
                 .padding(all = FirefoxTheme.layout.space.static50),
         verticalAlignment = Alignment.CenterVertically,

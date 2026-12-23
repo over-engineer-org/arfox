@@ -4,14 +4,14 @@
 
 package org.mozilla.fenix.home.collections
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -31,6 +31,9 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.list.FaviconListItem
+import mozilla.components.compose.base.theme.ArdiaTokens
+import mozilla.components.compose.base.theme.ardiaPanelBorderColor
+import mozilla.components.compose.base.theme.ardiaPanelColor
 import mozilla.components.feature.tab.collections.Tab
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R.string
@@ -46,9 +49,9 @@ private val MIDDLE_TAB_SHAPE = RectangleShape
 private val BOTTOM_TAB_SHAPE: Shape
     @Composable
     get() =
-        MaterialTheme.shapes.small.copy(
-            topStart = CornerSize(0.dp),
-            topEnd = CornerSize(0.dp),
+        RoundedCornerShape(
+            bottomStart = ArdiaTokens.Corners.card,
+            bottomEnd = ArdiaTokens.Corners.card,
         )
 
 /**
@@ -108,8 +111,9 @@ fun CollectionItem(
         Card(
             modifier = clippingModifier.fillMaxWidth(),
             shape = if (isLastInCollection) BOTTOM_TAB_SHAPE else MIDDLE_TAB_SHAPE,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+            colors = CardDefaults.cardColors(containerColor = ardiaPanelColor()),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            border = BorderStroke(1.dp, ardiaPanelBorderColor()),
         ) {
             FaviconListItem(
                 label = tab.title,
