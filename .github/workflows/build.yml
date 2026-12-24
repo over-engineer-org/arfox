@@ -89,6 +89,10 @@ jobs:
         working-directory: mozilla-central
         run: ./mach --no-interactive bootstrap --no-agentic-tools --application-choice="GeckoView/Firefox for Android"
 
+      - name: Configure Android build
+        working-directory: mozilla-central
+        run: ./mach configure --enable-bootstrap=no-update
+
       - name: Build Fenix debug APK
         working-directory: mozilla-central
         run: ./mach gradle fenix:assembleDebug
