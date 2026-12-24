@@ -108,7 +108,7 @@ class MenuBuilderTest {
 
             val shownIds = buildBrowserMenu(configuration, notOffering = emptySet()).map { it.id }
 
-            assertEquals(listOf(PAGE_CONTROLS_GROUP_ID, PROMO_BANNER_GROUP_ID), shownIds.take(2))
+            assertEquals(listOf(PAGE_CONTROLS_GROUP_ID, READER_VIEW_GROUP_ID), shownIds.take(2))
         }
 
     @Test

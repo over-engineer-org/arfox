@@ -14,9 +14,7 @@ import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.AddToHomeSc
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Back
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmark
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Bookmarks
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeMenuBanner
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.CustomizeReaderView
-import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.DefaultBrowserBanner
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.DesktopSite
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Downloads
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem.Extensions
@@ -83,7 +81,6 @@ object BrowserMenuConfiguration {
         customizedSectionsInfo: Map<String, CustomizedSectionInfo> = emptyMap(),
     ): List<MenuSectionConfiguration> =
         customizableSections(isToolbarAtBottom, isExpandedToolbarEnabled, customizationInfo, customizedSectionsInfo)
-            .withPromoBanner()
 
     /**
      * The sections of the menu shown while browsing which the user can move or hide.
@@ -159,16 +156,6 @@ object BrowserMenuConfiguration {
         val defaults = defaultSectionsInfo()
         return customizedSectionsInfo.any { (sectionId, sectionInfo) -> sectionInfo != defaults[sectionId] }
     }
-
-    private fun List<MenuSectionConfiguration>.withPromoBanner(): List<MenuSectionConfiguration> =
-        listOf(
-            MenuSectionConfiguration(
-                id = PROMO_BANNER_GROUP_ID,
-                presentationMode = Row,
-                items = listOf(DefaultBrowserBanner, CustomizeMenuBanner),
-                isFirstScrollingSection = true,
-            )
-        ) + this
 
     /**
      * Whether the navigation section is shown away from the toolbar's side of the menu, indicating the user moved it
@@ -284,7 +271,7 @@ object BrowserMenuConfiguration {
             MenuSectionConfiguration(
                 id = PAGE_CONTROLS_GROUP_ID,
                 presentationMode = Grid,
-                items = listOf(Back, Forward, Share, Refresh),
+                items = listOf(Back, Forward, Refresh),
                 isSticky = true,
                 name = R.string.browser_menu_section_page_controls,
             )
@@ -293,34 +280,29 @@ object BrowserMenuConfiguration {
                 MenuSectionConfiguration(
                     id = READER_VIEW_GROUP_ID,
                     presentationMode = Row,
-                    items = listOf(CustomizeReaderView),
-                ),
-                MenuSectionConfiguration(
-                    id = VPN_GROUP_ID,
-                    presentationMode = Row,
-                    items = listOf(IPProtection),
+                    items = listOf(CustomizeReaderView, Share, Bookmark),
                 ),
                 MenuSectionConfiguration(
                     id = TOOLS_GROUP_ID,
                     presentationMode = Row,
                     items =
                         listOf(
-                            Bookmark,
                             FindInPage,
+                            Print,
                             DesktopSite,
-                            Extensions,
+                            Translate,
                             More(
                                 listOf(
-                                    Translate,
-                                    SummarizePage,
-                                    MoveToNormalTabs,
+                                    Extensions,
+                                    Passwords,
+                                    OpenInApp,
+                                    SaveAsPdf,
                                     ReportBrokenSite,
                                     Shortcut,
                                     AddToHomeScreen,
                                     TabGroup,
-                                    OpenInApp,
-                                    SaveAsPdf,
-                                    Print,
+                                    MoveToNormalTabs,
+                                    IPProtection,
                                 )
                             ),
                         ),
@@ -329,7 +311,7 @@ object BrowserMenuConfiguration {
                 MenuSectionConfiguration(
                     id = LIBRARY_GROUP_ID,
                     presentationMode = Grid,
-                    items = listOf(History, Bookmarks, Downloads, Passwords),
+                    items = listOf(History, Bookmarks, Downloads),
                     name = R.string.browser_menu_section_library,
                 ),
                 MenuSectionConfiguration(
@@ -337,6 +319,11 @@ object BrowserMenuConfiguration {
                     presentationMode = Row,
                     items = listOf(MozillaAccount, Settings),
                     name = R.string.browser_menu_section_accounts_and_settings,
+                ),
+                MenuSectionConfiguration(
+                    id = VPN_GROUP_ID,
+                    presentationMode = Row,
+                    items = listOf(IPProtection),
                 ),
                 MenuSectionConfiguration(
                     id = QUIT_GROUP_ID,

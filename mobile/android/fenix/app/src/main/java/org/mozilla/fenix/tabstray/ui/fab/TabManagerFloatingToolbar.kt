@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,25 @@ internal fun TabManagerFloatingToolbar(
             modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.static200),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Icon(
+                painter = painterResource(iconsR.drawable.mozac_ic_private_mode_24),
+                contentDescription = stringResource(R.string.home_screen_shortcut_open_new_private_tab_2),
+                modifier = Modifier
+                    .padding(end = 8.dp)
+                    .clickable {
+                        val next = if (state.selectedPage == Page.PrivateTabs) {
+                            Page.NormalTabs
+                        } else {
+                            Page.PrivateTabs
+                        }
+                        onAction(TabsTrayAction.PageSelected(next))
+                    },
+                tint = if (state.selectedPage == Page.PrivateTabs) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+            )
             Box(
                 modifier = Modifier.weight(1f),
                 contentAlignment = Alignment.CenterStart,

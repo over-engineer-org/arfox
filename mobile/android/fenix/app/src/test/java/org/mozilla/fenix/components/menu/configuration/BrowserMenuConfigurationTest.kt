@@ -49,7 +49,7 @@ class BrowserMenuConfigurationTest {
         val configuration =
             BrowserMenuConfiguration.sections(isToolbarAtBottom = true, isExpandedToolbarEnabled = false)
 
-        assertEquals(PROMO_BANNER_GROUP_ID, configuration.first().id)
+        assertEquals(READER_VIEW_GROUP_ID, configuration.first().id)
         assertEquals(PAGE_CONTROLS_GROUP_ID, configuration.last().id)
     }
 
@@ -71,7 +71,7 @@ class BrowserMenuConfigurationTest {
                 )
 
             assertEquals(
-                listOf(PROMO_BANNER_GROUP_ID),
+                emptyList<String>(),
                 configuration.filter { it.isFirstScrollingSection }.map { it.id },
             )
         }
@@ -108,7 +108,7 @@ class BrowserMenuConfigurationTest {
             )
 
         assertEquals(
-            listOf(PROMO_BANNER_GROUP_ID, READER_VIEW_GROUP_ID, PAGE_CONTROLS_GROUP_ID, ACCOUNTS_AND_SETTINGS_GROUP_ID),
+            listOf(READER_VIEW_GROUP_ID, PAGE_CONTROLS_GROUP_ID, ACCOUNTS_AND_SETTINGS_GROUP_ID),
             configuration.map { it.id },
         )
     }
@@ -139,7 +139,7 @@ class BrowserMenuConfigurationTest {
         val configuration =
             BrowserMenuConfiguration.sections(isToolbarAtBottom = false, isExpandedToolbarEnabled = true)
 
-        assertEquals(PROMO_BANNER_GROUP_ID, configuration.first().id)
+        assertEquals(READER_VIEW_GROUP_ID, configuration.first().id)
         assertEquals(PAGE_CONTROLS_GROUP_ID, configuration.last().id)
     }
 

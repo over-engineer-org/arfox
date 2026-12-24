@@ -7,6 +7,7 @@ package org.mozilla.fenix.search.awesomebar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -210,7 +211,7 @@ class AwesomeBarComposable(
                     },
                 )
             }
-            if (state.shouldShowSearchSuggestions) {
+            if (isSearchActive) {
                 Box(
                     modifier =
                         modifier.background(Color.Black.copy(alpha = 0.32f)).fillMaxSize().pointerInput(
@@ -233,7 +234,7 @@ class AwesomeBarComposable(
                             else -> null
                         }
 
-                    Box(
+                    Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .awesomeBarContentWidth(showCurrentTabData)
@@ -241,6 +242,8 @@ class AwesomeBarComposable(
                             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     ) {
+                        SearchCardField(toolbarStore)
+                        if (state.shouldShowSearchSuggestions) {
                         AwesomeBar(
                             text = state.query,
                             currentTabData = currentTabDetailsToShow,
@@ -270,6 +273,7 @@ class AwesomeBarComposable(
                             onScroll = { view.hideKeyboard() },
                             profiler = components.core.engine.profiler,
                         )
+                        }
                     }
                 }
             } else if (showScrimWhenNoSuggestions) {

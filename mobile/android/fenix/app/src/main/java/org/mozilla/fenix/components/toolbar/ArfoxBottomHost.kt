@@ -28,7 +28,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.theme.ArdiaTokens
-import mozilla.components.compose.browser.toolbar.BrowserToolbar
 import mozilla.components.compose.browser.toolbar.concept.Action
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -49,7 +48,6 @@ fun ArfoxBottomHost(
 ) {
     val state by store.observeAsComposableState { it }
     if (state.isEditMode()) {
-        BrowserToolbar(store = store, showDivider = false)
         return
     }
 
