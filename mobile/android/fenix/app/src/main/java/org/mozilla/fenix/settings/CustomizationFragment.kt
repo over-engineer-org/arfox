@@ -308,9 +308,8 @@ class CustomizationFragment : PreferenceFragmentCompat(), SystemInsetsPaddedFrag
             updateHomepageSearchPositionVisibility()
         }
 
-        val toolbarPosition = requireComponents.settings.toolbarPosition
-        topPreference.setCheckedWithoutClickListener(toolbarPosition == ToolbarPosition.TOP)
-        bottomPreference.setCheckedWithoutClickListener(toolbarPosition == ToolbarPosition.BOTTOM)
+        topPreference.isVisible = false
+        bottomPreference.setCheckedWithoutClickListener(true)
 
         addToRadioGroup(topPreference, bottomPreference)
     }

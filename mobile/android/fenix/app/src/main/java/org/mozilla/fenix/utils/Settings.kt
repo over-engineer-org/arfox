@@ -1647,12 +1647,13 @@ class Settings(
             )
         }
 
-    var shouldUseBottomToolbar by
-        booleanPreference(
-            key = appContext.getPreferenceKey(R.string.pref_key_toolbar_bottom),
-            default = { FxNimbus.features.defaultBottomToolbar.value().enabled },
-            persistDefaultIfNotExists = true,
-        )
+    var shouldUseBottomToolbar: Boolean
+        get() = true
+        set(_) {
+            preferences.edit {
+                putBoolean(appContext.getPreferenceKey(R.string.pref_key_toolbar_bottom), true)
+            }
+        }
 
     var shouldUseExpandedToolbar by
         booleanPreference(
@@ -1662,12 +1663,7 @@ class Settings(
         )
 
     val toolbarPosition: ToolbarPosition
-        get() =
-            if (shouldUseBottomToolbar) {
-                ToolbarPosition.BOTTOM
-            } else {
-                ToolbarPosition.TOP
-            }
+        get() = ToolbarPosition.BOTTOM
 
     var shouldUseBottomTabStrip by
         booleanPreference(

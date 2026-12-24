@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -210,7 +213,7 @@ class AwesomeBarComposable(
             if (state.shouldShowSearchSuggestions) {
                 Box(
                     modifier =
-                        modifier.background(MaterialTheme.colorScheme.surface).fillMaxSize().pointerInput(
+                        modifier.background(Color.Black.copy(alpha = 0.32f)).fillMaxSize().pointerInput(
                             WindowInsets.isImeVisible
                         ) {
                             detectTapGestures(
@@ -230,13 +233,20 @@ class AwesomeBarComposable(
                             else -> null
                         }
 
-                    Box(modifier = Modifier.awesomeBarContentWidth(showCurrentTabData)) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .awesomeBarContentWidth(showCurrentTabData)
+                            .heightIn(max = 360.dp)
+                            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                    ) {
                         AwesomeBar(
                             text = state.query,
                             currentTabData = currentTabDetailsToShow,
                             providers = state.searchSuggestionsProviders,
                             hiddenSuggestions = state.hiddenSuggestions,
-                            orientation = orientation,
+                            orientation = AwesomeBarOrientation.TOP,
                             onSuggestionClicked = { suggestion ->
                                 searchStore.dispatch(SuggestionClicked(suggestion))
                             },
