@@ -133,11 +133,11 @@ jobs:
           echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
           ./mach configure --enable-bootstrap=no-update
 
-      - name: Install Gecko artifact and build ID
+      - name: Install Gecko artifact and export generated sources
         working-directory: mozilla-central
         run: |
           ./mach artifact install --no-tests
-          ./mach build buildid.h
+          ./mach build pre-export export
 
       - name: Build Fenix debug APK
         working-directory: mozilla-central
