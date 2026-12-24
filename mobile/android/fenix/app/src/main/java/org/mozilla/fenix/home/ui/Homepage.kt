@@ -245,76 +245,12 @@ internal fun Homepage(
                         is HomepageState.Normal -> {
                             val context = LocalContext.current
 
-                            if (middleSearchState.isShown) {
-                                MiddleSearchBar(
-                                    pinState = middleSearchPinState,
-                                    isReplacedByOverlay = isSearchBarOverlaid,
-                                    onClick = interactor::onNavigateSearch,
-                                )
-
-                                Spacer(Modifier.height(FirefoxTheme.layout.space.static500))
-                            }
-
-                            MaybeAddSetupChecklist(setupChecklistState, interactor)
-
-                            if (recentTabs != null) {
-                                RecentTabsSection(
-                                    interactor = interactor,
-                                    recentTabs = recentTabs,
-                                )
-
-                                when (val syncedTabState = recentSyncedTabSectionState) {
-                                    RecentSyncedTabSectionState.Gone -> Unit
-                                    RecentSyncedTabSectionState.Loading,
-                                    is RecentSyncedTabSectionState.Visible -> {
-                                        val syncedTab = (syncedTabState as? RecentSyncedTabSectionState.Visible)?.tab
-                                        Box(
-                                            modifier =
-                                                Modifier.padding(
-                                                    start = horizontalMargin,
-                                                    end = horizontalMargin,
-                                                    top = verticalMargin,
-                                                )
-                                        ) {
-                                            RecentSyncedTab(
-                                                tab = syncedTab,
-                                                buttonBackgroundColor =
-                                                    if (syncedTab != null) {
-                                                        WallpaperTheme.buttonBackgroundColor
-                                                    } else {
-                                                        MaterialTheme.colorScheme.surfaceContainerHighest
-                                                    },
-                                                buttonTextColor = WallpaperTheme.buttonTextColor,
-                                                onRecentSyncedTabClick = interactor::onRecentSyncedTabClicked,
-                                                onSeeAllSyncedTabsButtonClick = interactor::onSyncedTabShowAllClicked,
-                                                onRemoveSyncedTab = interactor::onRemovedRecentSyncedTab,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            if (bookmarks != null) {
-                                BookmarksSection(
-                                    bookmarks = bookmarks,
-                                    interactor = interactor,
-                                )
-                            }
-
-                            if (recentlyVisited != null) {
-                                RecentlyVisitedSection(
-                                    recentVisits = recentlyVisited,
-                                    interactor = interactor,
-                                )
-                            }
-
-                            CollectionsSection(
-                                collectionsState = collectionsState,
-                                interactor = interactor,
-                                onCollectionsMigrationCardAction = onCollectionsMigrationCardAction,
+                            WordmarkAndLogo(
+                                wordmarkTextColor = null,
+                                modifier = Modifier
+                                    .padding(top = 72.dp)
+                                    .align(Alignment.CenterHorizontally),
                             )
-
-                            Spacer(Modifier.height(bottomPadding.dp))
 
                             val popularSites = observePopularSites(topSites = topSiteState?.topSites)
 

@@ -35,7 +35,6 @@ import mozilla.components.browser.state.ext.getUrl
 import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.utils.BackInvokedHandler
-import mozilla.components.compose.browser.toolbar.BrowserToolbar
 import mozilla.components.compose.browser.toolbar.store.BrowserEditToolbarAction.SearchQueryUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarAction.ToolbarGravityUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
@@ -178,10 +177,6 @@ internal class HomeToolbarComposable(
                 }
 
                 AddressBar(wallpaperTextColor = wallpaperTextColor)
-
-                if (shouldUseBottomToolbar) {
-                    navigationBarContent?.invoke()
-                }
             }
 
             if (!shouldUseBottomToolbar) {
@@ -218,11 +213,7 @@ internal class HomeToolbarComposable(
                 // transition, during which the address bar would show over the homepage in its display mode. With the
                 // middle search bar, it is therefore removed right away instead.
                 if (isAddressBarShown) {
-                    BrowserToolbar(
-                        store = toolbarStore,
-                        browserActionsColor = wallpaperTextColor,
-                        showDivider = false,
-                    )
+                    ArfoxBottomHost(store = toolbarStore)
                 }
             }
         }
