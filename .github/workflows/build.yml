@@ -67,6 +67,22 @@ jobs:
           linux_common.write_text(
               text.replace(old, "        # CI builds do not need the emulator AVD toolchain.\n", 1)
           )
+
+          toolchains = Path("python/mozbuild/mozbuild/toolchains.py")
+          text = toolchains.read_text()
+          old = (
+              '    params = {"level": os.environ.get("MOZ_SCM_LEVEL", "3"), '
+              '"files_changed": []}\n'
+          )
+          new = (
+              '    params = {\n'
+              '        "level": os.environ.get("MOZ_SCM_LEVEL", "3"),\n'
+              '        "files_changed": [],\n'
+              '        "repository_type": "git",\n'
+              "    }\n"
+          )
+          assert old in text, "Unexpected toolchains.py taskgraph parameters"
+          toolchains.write_text(text.replace(old, new, 1))
           PY
 
       - name: Bootstrap build environment
