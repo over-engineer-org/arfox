@@ -141,6 +141,10 @@ jobs:
 
       - name: Build Fenix debug APK
         working-directory: mozilla-central
+        env:
+          # Standard GitHub runners have ~7 GB RAM; upstream gradle.properties uses -Xmx7g.
+          MOZ_GRADLE_MAX_HEAP: 3g
+          GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: ./mach gradle fenix:assembleDebug
 
       - name: Upload APK
