@@ -133,11 +133,9 @@ jobs:
           echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
           ./mach configure --enable-bootstrap=no-update
 
-      - name: Stage Android build
+      - name: Generate build ID
         working-directory: mozilla-central
-        run: |
-          ./mach build
-          ./mach build buildid.h
+        run: ./mach build buildid.h
 
       - name: Build Fenix debug APK
         working-directory: mozilla-central
