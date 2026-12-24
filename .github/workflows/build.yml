@@ -131,6 +131,7 @@ jobs:
         working-directory: mozilla-central
         run: |
           echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
+          echo 'ac_add_options --target=aarch64' >> mozconfig
           ./mach configure --enable-bootstrap=no-update
 
       - name: Install Gecko artifact and export generated sources
