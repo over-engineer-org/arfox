@@ -79,6 +79,9 @@ jobs:
               '        "level": os.environ.get("MOZ_SCM_LEVEL", "3"),\n'
               '        "files_changed": [],\n'
               '        "repository_type": "git",\n'
+              '        "head_repository": "https://github.com/mozilla-firefox/firefox",\n'
+              '        "base_repository": "https://github.com/mozilla-firefox/firefox",\n'
+              '        "head_rev": os.environ.get("MOZILLA_CENTRAL_REV", ""),\n'
               "    }\n"
           )
           assert old in text, "Unexpected toolchains.py taskgraph parameters"
