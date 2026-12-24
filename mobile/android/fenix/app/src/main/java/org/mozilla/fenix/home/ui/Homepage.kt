@@ -199,13 +199,15 @@ internal fun Homepage(
                 )
             }
 
-            HomepageHeader(
-                browsingMode = state.browsingMode,
-                showStoriesButton = state.headerState.showStoriesButton,
-                showButtons = state.headerState.showButtons,
-                browsingModeChanged = browsingModeChanged,
-                onStoriesTapped = { interactor.onDiscoverMoreClicked() },
-            )
+            if (state.browsingMode.isPrivate) {
+                HomepageHeader(
+                    browsingMode = state.browsingMode,
+                    showStoriesButton = false,
+                    showButtons = state.headerState.showButtons,
+                    browsingModeChanged = browsingModeChanged,
+                    onStoriesTapped = { interactor.onDiscoverMoreClicked() },
+                )
+            }
 
             if (state.firstFrameDrawn) {
                 with(state) {
@@ -251,48 +253,6 @@ internal fun Homepage(
                                 )
 
                                 Spacer(Modifier.height(FirefoxTheme.layout.space.static500))
-                            }
-
-                            if (topSiteState != null) {
-                                TopSitesSection(
-                                    state = topSiteState,
-                                    interactor = interactor,
-                                    onTopSitesItemBound = onTopSitesItemBound,
-                                    onAddShortcutClicked = {
-                                        context.components.appStore.dispatch(
-                                            ShortcutAction.AddShortcutSheetShown(
-                                                entryPoint = AddShortcutEntryPoint.HOMEPAGE
-                                            )
-                                        )
-                                        shortcutsDialogState = DialogState.AddShortcutBottomSheet
-                                    },
-                                    onEditTopSiteClicked = { topSite ->
-                                        shortcutsDialogState = DialogState.EditShortcut(topSite = topSite)
-                                    },
-                                )
-                            }
-
-                            if (showPrivacyReport) {
-                                TrackersBlockedCard(
-                                    trackersBlockedCount = trackersBlockedCount,
-                                    onPrivacyReportTapped = interactor::onPrivacyReportTapped,
-                                    modifier = Modifier.padding(top = 16.dp),
-                                )
-                            }
-
-                            if (sportsWidgetState.isShown) {
-                                SportsWidget(
-                                    state = sportsWidgetState,
-                                    modifier = Modifier.padding(top = FirefoxTheme.layout.space.static500),
-                                    onFullCalendarClicked = interactor::onSportsWidgetFullCalendarClicked,
-                                    onRefresh = interactor::onSportsWidgetRefreshClicked,
-                                    onMatchClicked = interactor::onSportsWidgetMatchClicked,
-                                    onMatchesAndResults = interactor::onSportsWidgetMatchesAndResultsClicked,
-                                    onWallpapers = interactor::onSportsWidgetWallpapersClicked,
-                                    onShare = interactor::onSportsWidgetShareClicked,
-                                    onRemove = interactor::onSportsWidgetRemoveClicked,
-                                    onShown = interactor::onSportsWidgetShown,
-                                )
                             }
 
                             MaybeAddSetupChecklist(setupChecklistState, interactor)
