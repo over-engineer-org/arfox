@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -148,6 +149,12 @@ fun TabsTrayBanner(
                 onAddToTabGroup = { onAction(TabGroupAction.AddToTabGroup) },
             )
         } else {
+            Text(
+                text = stringResource(R.string.arfox_tab_deck_title),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                style = FirefoxTheme.typography.headline6,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
             TabPageBanner(
                 selectedPage = state.selectedPage,
                 normalTabCount = state.normalTabsState.tabCount,

@@ -30,6 +30,7 @@
     <string name="application_search_hint">Enter search terms</string>
     <!-- The header text displayed on the private tabs page when no private tabs are open -->
     <string name="tab_manager_empty_private_tabs_page_header">No Incognito Tabs</string>
+    <string name="arfox_tab_deck_title">Tabs</string>
     <!-- The supplementary text displayed on the private tabs page when no private tabs are open. %1$s is the name of the app (for example "Firefox") -->
     <string name="tab_manager_empty_private_tabs_page_description">Incognito tabs aren’t saved to your history or the Archive.</string>
     <!-- The header text displayed on the normal tabs page when no normal tabs are open -->
