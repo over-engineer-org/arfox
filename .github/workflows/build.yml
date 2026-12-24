@@ -125,11 +125,19 @@ jobs:
 
       - name: Bootstrap build environment
         working-directory: mozilla-central
-        run: ./mach --no-interactive bootstrap --no-agentic-tools --application-choice="GeckoView/Firefox for Android"
+        run: ./mach --no-interactive bootstrap --no-agentic-tools --application-choice="GeckoView/Firefox for Android Artifact Mode"
 
       - name: Configure Android build
         working-directory: mozilla-central
-        run: ./mach configure --enable-bootstrap=no-update
+        run: |
+          echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
+          ./mach configure --enable-bootstrap=no-update
+
+      - name: Stage Android build
+        working-directory: mozilla-central
+        run: |
+          ./mach build
+          ./mach build buildid.h
 
       - name: Build Fenix debug APK
         working-directory: mozilla-central
