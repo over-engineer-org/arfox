@@ -42,9 +42,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mozilla.components.ui.icons.R as iconsR
+import mozilla.components.compose.base.badge.BadgedIcon
 import org.mozilla.fenix.R
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
 import org.mozilla.fenix.tabstray.redux.state.Page
+import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 
 /** Use available window space, not a physical device classification. */
@@ -116,6 +118,13 @@ private fun DeckRail(state: TabsTrayState, onPage: (Page) -> Unit) {
                     TabsTrayTestTag.SYNCED_TABS_PAGE_BUTTON,
                 )
             }
+            val count = when {
+                !state.hasTabDataLoaded -> null
+                page == Page.NormalTabs -> state.normalTabsState.tabCount
+                page == Page.PrivateTabs -> if (state.privateBrowsing.isLocked) null else state.privateBrowsing.tabs.size
+                page == Page.TabGroups -> state.tabGroupState.groups.size
+                else -> state.sync.syncedTabs.filterIsInstance<SyncedTabsListItem.DeviceSection>().sumOf { it.tabs.size }
+            }
             val selected = page == state.selectedPage
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -132,8 +141,16 @@ private fun DeckRail(state: TabsTrayState, onPage: (Page) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(painterResource(icon), contentDescription = null)
-                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge)
+                    if (page == Page.TabGroups && state.shouldShowTabGroupBadge) {
+                        BadgedIcon(painter = painterResource(icon), isHighlighted = true,
+                            tint = androidx.compose.material3.LocalContentColor.current)
+                    } else {
+                        Icon(painterResource(icon), contentDescription = null)
+                    }
+                    Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    if (count != null) {
+                        Text(count.toString(), style = MaterialTheme.typography.labelSmall)
+                    }
                 }
             }
         }
