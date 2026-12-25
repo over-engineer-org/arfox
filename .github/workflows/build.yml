@@ -59,6 +59,12 @@ jobs:
           python3 fork/tools/ci/stable_release.py --expected-version "$EXPECTED_STABLE_VERSION" --github-env "$GITHUB_ENV"
           echo 'ARFOX_STABLE_RUN=true' >> "$GITHUB_ENV"
 
+      - name: Validate immutable toolchain inputs before Android setup
+        if: env.ARFOX_STABLE_RUN != 'true'
+        run: |
+          python3 fork/tools/ci/toolchain_lock.py fork/tools/ci/pinned_toolchains.json "$ARFOX_OVERLAY_BASE" --verify-remote
+          echo "ARFOX_PINNED_TOOLCHAIN_LOCK=$GITHUB_WORKSPACE/fork/tools/ci/pinned_toolchains.json" >> "$GITHUB_ENV"
+
       - name: Clone mozilla-central
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 reviewed revision
         with:

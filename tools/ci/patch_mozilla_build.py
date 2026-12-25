@@ -87,8 +87,9 @@ def patch_artifact_commands(text):
     command_context._set_log_level(verbose)''',
         "toolchain artifact manifest",
     )
-    # The former workflow appended moving .latest indexes to hash selectors.
-    # Enforce the opposite in BOTH modes, even if future upstream adds a moving alias.
+    # Local toolchain taskgraph hashes for the imported source may not be indexed.
+    # Pinned mode uses only reviewed immutable task IDs and digests for that exact source.
+    # Stable and other unknown tools still require their own computed hash index.
     text = replace_one(
         text,
         '            task_id = find_task_from_index(optimization.get("index-search", []))',
@@ -96,9 +97,28 @@ def patch_artifact_commands(text):
                 index for index in optimization.get("index-search", [])
                 if isinstance(index, str) and ".hash." in index and not index.endswith(".latest")
             ]
-            if not hash_indexes:
-                raise RuntimeError(f"No immutable hash index for toolchain {user_value}; refusing fallback")
-            task_id = find_task_from_index(hash_indexes)''',
+            locked_tool = None
+            lock_path = os.environ.get("ARFOX_PINNED_TOOLCHAIN_LOCK")
+            if lock_path:
+                if os.environ.get("ARFOX_STABLE_RUN") != "false":
+                    raise RuntimeError("Pinned toolchain lock is forbidden for a stable candidate")
+                with open(lock_path, encoding="utf-8") as stream:
+                    lock = json.load(stream)
+                if (
+                    lock.get("schema") != 1
+                    or lock["source_revision"] != os.environ["MOZILLA_CENTRAL_REV"]
+                    or lock["source_revision"] != os.environ["ARFOX_OVERLAY_BASE"]
+                ):
+                    raise RuntimeError("Toolchain lock does not match this exact overlay source")
+                locked_tool = lock["toolchains"].get(task["label"])
+            if locked_tool is not None:
+                if artifact_name != locked_tool["artifact"]:
+                    raise RuntimeError("Locked toolchain artifact name changed")
+                task_id = locked_tool["task_id"]
+            else:
+                if not hash_indexes:
+                    raise RuntimeError(f"No immutable hash index for toolchain {user_value}; refusing fallback")
+                task_id = find_task_from_index(hash_indexes)''',
         "immutable toolchain lookup",
     )
     return replace_one(
@@ -107,6 +127,12 @@ def patch_artifact_commands(text):
         '''            record = ArtifactRecord(task_id, artifact_name)
             if not record.digest or not record.algorithm:
                 raise RuntimeError(f"No chain-of-trust digest for toolchain {artifact_name}")
+            if locked_tool is not None and (
+                record.url != locked_tool["url"]
+                or record.algorithm != "sha256"
+                or record.digest != locked_tool["sha256"]
+            ):
+                raise RuntimeError(f"Immutable toolchain identity/digest mismatch for {artifact_name}")
             record.unpack''',
         "toolchain chain-of-trust digest gate",
     )

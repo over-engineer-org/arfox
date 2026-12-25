@@ -1,0 +1,69 @@
+{
+  "schema": 1,
+  "source_revision": "1d566c853d13bc359b833886e31de753c657e107",
+  "toolchains": {
+    "toolchain-linux64-embedded-uniffi-bindgen": {
+      "artifact": "public/build/embedded-uniffi-bindgen.tar.zst",
+      "task_id": "H0P-q7WyQkuG9GkHq4Zb3Q",
+      "sha256": "deab19c31017d6c686cc7fae0d25fcc40d913011dad3f11157c3ee36d4839a59",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/H0P-q7WyQkuG9GkHq4Zb3Q/artifacts/public%2Fbuild%2Fembedded-uniffi-bindgen.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.linux64-embedded-uniffi-bindgen.hash.ee7185c55df897c8b718faaf5f9d8f95cd38a58256a8c30fd0bcab9fa8e858c9",
+      "recipe_revision": "c8e767a34be0745f1acc332be808edc9a07b0347",
+      "evidence": "Identical five declared resource trees/files (including Cargo.lock), embedded-uniffi-bindgen.yml and build-rust-based-toolchain.sh"
+    },
+    "toolchain-linux64-fix-stacks": {
+      "artifact": "public/build/fix-stacks.tar.zst",
+      "task_id": "F6mO0aznQR2a2Bc61v0Kcg",
+      "sha256": "fc237f8d30cbb777ba9b9782757b97c5adb98a937bd59cd30fe4eb2f4c47d873",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/F6mO0aznQR2a2Bc61v0Kcg/artifacts/public%2Fbuild%2Ffix-stacks.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.linux64-fix-stacks.hash.7d1cd9c58aa1267a1f2e0add80012593707e1f568ecf44e3318798da383713df",
+      "recipe_revision": "77f146008fdd65ea236c8f11af3d1d7a44807d58",
+      "evidence": "Same task and cache URL as successful run 51780436894; upstream fetch revision, Linux recipe and build script equal to overlay pin"
+    },
+    "toolchain-linux64-minidump-stackwalk": {
+      "artifact": "public/build/minidump-stackwalk.tar.zst",
+      "task_id": "Ql_1QP4QTta_EglzvORv3g",
+      "sha256": "824b83942eaee4b0228b59dd7ba50d441e18bc2380513a8ea8a40276ef8fd8aa",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/Ql_1QP4QTta_EglzvORv3g/artifacts/public%2Fbuild%2Fminidump-stackwalk.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.linux64-minidump-stackwalk.hash.e37e480ee4789e4964f2e65eff9a896f1f91509a7b7ef66087635a30347b5563",
+      "recipe_revision": "77f146008fdd65ea236c8f11af3d1d7a44807d58",
+      "evidence": "Same task and cache URL as successful run 51780436894; upstream fetch revision, task-defaults, linux64 recipe and build script equal to overlay pin"
+    },
+    "toolchain-linux64-nimbus-fml": {
+      "artifact": "public/build/nimbus-fml.tar.zst",
+      "task_id": "JTqmtUFOQpyUUuIf3aO3qw",
+      "sha256": "f72bfc566970937b16baf28d5bda8d4c9d000a9ebe2cbf8787aaadf8b1188d28",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/JTqmtUFOQpyUUuIf3aO3qw/artifacts/public%2Fbuild%2Fnimbus-fml.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.linux64-nimbus-fml.hash.6c3d762e3c6423d34b32a1958a48e265ad5c0df0a468770dd88b2348bc8f2457",
+      "recipe_revision": "c8e767a34be0745f1acc332be808edc9a07b0347",
+      "evidence": "Identical seventeen declared resource trees/files (including Cargo.lock), nimbus-fml.yml and build-rust-based-toolchain.sh"
+    },
+    "toolchain-linux64-node-24": {
+      "artifact": "public/build/node.tar.zst",
+      "task_id": "cF_NdrV6R9G9tZqC7o005w",
+      "sha256": "8bdb9ca2946cfa4a5be4523b1e1527110cc76e94e6d78fe3dbf2f7639e96729b",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/cF_NdrV6R9G9tZqC7o005w/artifacts/public%2Fbuild%2Fnode.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.linux64-node-24.hash.9001e24b8b058ef640537c95084b4dccebff883eb5cfe5d643776fa9dcf68cdb",
+      "recipe_revision": "c8e767a34be0745f1acc332be808edc9a07b0347",
+      "evidence": "Same task and cache URL as successful run 51780436894; node.yml, repack-node.sh and nodejs-24-linux64 archive URL and SHA-256 equal to overlay pin"
+    },
+    "toolchain-linux64-samply": {
+      "artifact": "public/build/samply.tar.zst",
+      "task_id": "L4LyrBteTbWlXv_0F3MfRA",
+      "sha256": "6e667e4e913d42baf54fc799d5bf1c82d81412d27a111f1ed7d634c57fe037d1",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/L4LyrBteTbWlXv_0F3MfRA/artifacts/public%2Fbuild%2Fsamply.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.linux64-samply.hash.064cbece37792166349dd35721018da67d2dde20c29dd6c4a4154bc202e449ff",
+      "recipe_revision": "77f146008fdd65ea236c8f11af3d1d7a44807d58",
+      "evidence": "Same task and cache URL as successful run 51780436894; upstream fetch revision, recipe and build script equal to overlay pin"
+    },
+    "toolchain-profiler-node-tools": {
+      "artifact": "public/build/profiler-node-tools.tar.zst",
+      "task_id": "Kk8DNkG5S0aC6LMcUuUqwQ",
+      "sha256": "e7c5cc71cdd11e6bc6a91d996d135dff1fbd339a01dd40c2d009011e1a338403",
+      "url": "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/Kk8DNkG5S0aC6LMcUuUqwQ/artifacts/public%2Fbuild%2Fprofiler-node-tools.tar.zst",
+      "hash_index": "gecko.cache.level-3.toolchains.v3.profiler-node-tools.hash.35bc1e396fc00c1d0f038134b89554efc023864c5b2f23151114df884c6e5ace",
+      "recipe_revision": "6dac5adc50a029193b6fb432d152178fa86549a5",
+      "evidence": "Identical profiler-node-tools.yml and build-profiler-node-tools.sh; Firefox profiler source e8f3149158a30636f263c307c4f3755d38078c68 and node-24 recipe/locked archive match overlay pin"
+    }
+  }
+}
