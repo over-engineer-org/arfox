@@ -19,7 +19,7 @@ from build_provenance import (
 SHA = "a" * 64
 REV = "b" * 40
 GECKO_URL = "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/gecko-task/artifacts/public/build/target.apk"
-TOOL_URL = "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/tool-task/artifacts/public/build/tool.tar.zst"
+TOOL_URL = "https://firefox-ci-tc.services.mozilla.com/api/queue/v1/task/tool-task/artifacts/public%2Fbuild%2Ftool.tar.zst"
 
 
 class BuildProvenanceTest(unittest.TestCase):
@@ -48,10 +48,14 @@ class BuildProvenanceTest(unittest.TestCase):
 
     def test_private_or_unexpected_artifact_urls_are_rejected(self):
         self.assertEqual(public_artifact_url(GECKO_URL), GECKO_URL)
+        self.assertEqual(public_artifact_url(TOOL_URL), TOOL_URL)
         for url in (
             GECKO_URL + "?token=secret",
             GECKO_URL.replace("https://", "http://"),
             GECKO_URL.replace("/public/", "/private/"),
+            TOOL_URL.replace("public%2F", "private%2F"),
+            TOOL_URL.replace("build%2F", "%2E%2E%2F"),
+            TOOL_URL.replace("%2F", "%252F"),
             GECKO_URL.replace("firefox-ci-tc.services.mozilla.com", "example.com"),
         ):
             with self.subTest(url=url), self.assertRaises(ValueError):

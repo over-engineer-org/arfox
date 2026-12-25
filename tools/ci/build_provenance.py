@@ -12,7 +12,9 @@ import re
 import subprocess
 import zipfile
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
+
+from toolchain_lock import read_lock
 
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
@@ -48,9 +50,13 @@ def public_artifact_url(url):
         "Artifact provenance must be a public HTTPS URL without credentials or tokens",
     )
     if parts.netloc == GECKO_HOST:
-        path = parts.path.split("/")
+        # Taskcluster's queue client percent-encodes the artifact name (including slashes).
+        # Preserve the original identity in the manifest, but validate the decoded path.
+        path = unquote(parts.path, errors="strict").split("/")
         require(path[:5] == ["", "api", "queue", "v1", "task"] and len(path) >= 9
-                and path[6:8] == ["artifacts", "public"] and bool(path[5]),
+                and path[6:8] == ["artifacts", "public"]
+                and all(segment not in ("", ".", "..") and "%" not in segment
+                        and "\\" not in segment and "\x00" not in segment for segment in path[5:]),
                 "Invalid public Taskcluster artifact path")
     else:
         require(parts.netloc == TOOLTOOL_HOST and parts.path.startswith(("/sha256/", "/sha512/")),
@@ -71,7 +77,7 @@ def read_downloads(directory, revision):
     for path in sorted(directory.glob("gecko-*.json")):
         entry = json.loads(path.read_text())
         url = public_artifact_url(entry["url"])
-        parts = urlsplit(url).path.split("/")
+        parts = unquote(urlsplit(url).path, errors="strict").split("/")
         require(urlsplit(url).netloc == GECKO_HOST and parts[5] == entry["task_id"], "Invalid Gecko task identity")
         require(entry["source_revision"] == revision, "Gecko archive did not match configured source")
         require(SHA256.fullmatch(entry["sha256"]) and entry["bytes"] > 0, "Invalid Gecko archive digest/size")
@@ -208,6 +214,19 @@ def main():
         candidate = source / relative
         require(candidate.is_file(), f"Missing dependency metadata {relative}")
         verified[relative] = sha256_file(candidate)
+    downloads = read_downloads(args.downloads, revision)
+    lock_path = os.environ.get("ARFOX_PINNED_TOOLCHAIN_LOCK")
+    lock_sha256 = None
+    if stable:
+        require(lock_path is None, "Pinned toolchain lock must not be reused in stable mode")
+    else:
+        require(lock_path is not None, "Missing reviewed toolchain lock")
+        locked = read_lock(Path(lock_path), revision)
+        actual = {entry["url"]: entry["sha256"] for entry in downloads["toolchains"]}
+        for label, entry in locked.items():
+            require(actual.get(entry["url"]) == entry["sha256"],
+                    f"Missing exact downloaded toolchain provenance for {label}")
+        lock_sha256 = sha256_file(Path(lock_path))
     manifest = {
         "kind": "stable-candidate" if stable else "pinned-debug",
         "fork_commit": fork_commit,
@@ -220,7 +239,9 @@ def main():
         "android_sdk_packages": sdk_packages,
         "java_version": command(substitutions["JAVA"], "-version").strip(),
         "dependency_file_sha256": verified,
-        "mozilla_downloads": read_downloads(args.downloads, revision),
+        "toolchain_selection": "hash-index" if stable else "reviewed-source-lock",
+        "pinned_toolchain_lock_sha256": lock_sha256,
+        "mozilla_downloads": downloads,
         "files": [verify_apk(apk, object_root, tools, os.environ["ARFOX_EXPECTED_ABI"]) for apk in apks],
     }
     args.output.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
