@@ -19,6 +19,11 @@
         android:layout="@layout/preference_cat_style"
         android:title="@string/preferences_theme"
         app:iconSpaceReserved="false">
+        <androidx.preference.Preference
+            android:layout="@layout/arfox_appearance_preview"
+            android:selectable="false"
+            app:iconSpaceReserved="false" />
+
         <org.mozilla.fenix.settings.RadioButtonPreference
             android:defaultValue="@bool/underAPI28"
             android:key="@string/pref_key_light_theme"
