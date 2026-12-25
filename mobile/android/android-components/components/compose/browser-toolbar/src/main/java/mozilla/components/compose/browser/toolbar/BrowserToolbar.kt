@@ -4,6 +4,7 @@
 
 package mozilla.components.compose.browser.toolbar
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +51,8 @@ import mozilla.components.lib.state.ext.observeAsComposableState
  * @param browserActionsColor Optional `onSurface` color override applied only to the display toolbar's browser actions
  *   (outside the URL bounding box), leaving page actions unchanged.
  * @param showDivider Whether to show the divider on the edge of the toolbar facing the webpage.
+ * @param bottomDock Optional browser-owned spec for compact bottom chrome.
+ * @param dockNavigationFallback The existing navigation bar when dock eligibility is not met or while editing.
  */
 @Composable
 fun BrowserToolbar(
@@ -58,52 +61,75 @@ fun BrowserToolbar(
     useMinimalBottomToolbarWhenEnteringText: Boolean = false,
     browserActionsColor: Color? = null,
     showDivider: Boolean = true,
+    bottomDock: BrowserBottomDockSpec? = null,
+    dockNavigationFallback: (@Composable () -> Unit)? = null,
 ) {
     val uiState by store.observeAsComposableState { it }
     val backgroundColor = MaterialTheme.colorScheme.surface
     val outlineColor = DividerDefaults.color
 
     if (uiState.isEditMode()) {
-        BrowserEditToolbar(
-            query = uiState.editState.query.current,
-            hint = stringResource(uiState.editState.hint),
-            isQueryPrefilled = uiState.editState.isQueryPrefilled,
-            usePrivateModeQueries = uiState.editState.isQueryPrivate,
-            gravity = uiState.gravity,
-            backgroundColor =
-                if (store.state.editState.query.current.isEmpty()) {
-                    backgroundColor
-                } else {
-                    MaterialTheme.colorScheme.surface
-                },
-            outlineColor = outlineColor,
-            showDivider = showDivider,
-            suggestion = uiState.editState.suggestion,
-            editActionsStart = uiState.editState.editActionsStart,
-            editActionsEnd = uiState.editState.editActionsEnd,
-            onUrlCommitted = { text -> store.dispatch(CommitUrl(text)) },
-            onUrlEdit = { store.dispatch(SearchQueryUpdated(it)) },
-            onInteraction = { store.dispatch(it) },
-        )
+        Column {
+            BrowserEditToolbar(
+                query = uiState.editState.query.current,
+                hint = stringResource(uiState.editState.hint),
+                isQueryPrefilled = uiState.editState.isQueryPrefilled,
+                usePrivateModeQueries = uiState.editState.isQueryPrivate,
+                gravity = uiState.gravity,
+                backgroundColor =
+                    if (store.state.editState.query.current.isEmpty()) {
+                        backgroundColor
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                outlineColor = outlineColor,
+                showDivider = showDivider,
+                suggestion = uiState.editState.suggestion,
+                editActionsStart = uiState.editState.editActionsStart,
+                editActionsEnd = uiState.editState.editActionsEnd,
+                onUrlCommitted = { text -> store.dispatch(CommitUrl(text)) },
+                onUrlEdit = { store.dispatch(SearchQueryUpdated(it)) },
+                onInteraction = { store.dispatch(it) },
+            )
+            dockNavigationFallback?.invoke()
+        }
     } else {
-        val displayToolbar =
-            @Composable {
-                BrowserDisplayToolbar(
-                    pageOrigin = uiState.displayState.pageOrigin,
-                    progressBarConfig = uiState.displayState.progressBarConfig,
-                    gravity = uiState.gravity,
+        val legacyDisplay = @Composable {
+            BrowserDisplayToolbar(
+                pageOrigin = uiState.displayState.pageOrigin,
+                progressBarConfig = uiState.displayState.progressBarConfig,
+                gravity = uiState.gravity,
+                backgroundColor = backgroundColor,
+                outlineColor = outlineColor,
+                browserActionsStart = uiState.displayState.browserActionsStart,
+                pageActionsStart = uiState.displayState.pageActionsStart,
+                pageActionsEnd = uiState.displayState.pageActionsEnd,
+                browserActionsEnd = uiState.displayState.browserActionsEnd,
+                browserActionsColor = browserActionsColor,
+                onInteraction = { store.dispatch(it) },
+                useMinimalBottomToolbarWhenEnteringText = useMinimalBottomToolbarWhenEnteringText,
+                showDivider = showDivider,
+            )
+        }
+        val displayToolbar = @Composable {
+            if (bottomDock != null && uiState.gravity == Bottom) {
+                DockAwareDisplayToolbar(
+                    displayState = uiState.displayState,
+                    spec = bottomDock,
+                    onInteraction = { store.dispatch(it) },
                     backgroundColor = backgroundColor,
                     outlineColor = outlineColor,
-                    browserActionsStart = uiState.displayState.browserActionsStart,
-                    pageActionsStart = uiState.displayState.pageActionsStart,
-                    pageActionsEnd = uiState.displayState.pageActionsEnd,
-                    browserActionsEnd = uiState.displayState.browserActionsEnd,
-                    browserActionsColor = browserActionsColor,
-                    onInteraction = { store.dispatch(it) },
-                    useMinimalBottomToolbarWhenEnteringText = useMinimalBottomToolbarWhenEnteringText,
                     showDivider = showDivider,
+                    fallback = legacyDisplay,
+                    navigationFallback = dockNavigationFallback,
                 )
+            } else {
+                Column {
+                    legacyDisplay()
+                    dockNavigationFallback?.invoke()
+                }
             }
+        }
 
         if (cfr?.enabled == true) {
             // Wrapping the toolbar with the CFR code negatively impacts the transition
