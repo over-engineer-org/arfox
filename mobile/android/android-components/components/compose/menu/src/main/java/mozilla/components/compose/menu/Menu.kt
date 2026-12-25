@@ -75,7 +75,8 @@ fun Menu(
             modifier = if (layeredChrome) {
                 modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
             } else {
-                modifier.padding(horizontal = ArdiaTokens.Spacing.page)
+                // The conventional native menu owns its own group insets.
+                modifier
             },
             shape = RoundedCornerShape(if (layeredChrome) 20.dp else ArdiaTokens.Corners.panel),
             color = if (layeredChrome) MaterialTheme.colorScheme.surfaceContainerLow else ardiaPanelColor(),
