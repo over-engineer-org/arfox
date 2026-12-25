@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -37,7 +40,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.progressbar.AnimatedProgressBar
 import mozilla.components.compose.browser.toolbar.concept.Action
+import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButtonRes
+import mozilla.components.compose.browser.toolbar.concept.Action.SearchSelectorAction
 import mozilla.components.compose.browser.toolbar.concept.Action.TabCounterAction
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_HORIZONTAL_DIVIDER
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_PROGRESSBAR
@@ -92,6 +97,50 @@ internal fun resolveBottomDockActions(
 internal fun supportsBottomDock(width: Dp, height: Dp, fontScale: Float, leadingPageActions: Int): Boolean =
     width >= 320.dp && width < 600.dp && height >= 480.dp && fontScale < 1.5f && leadingPageActions <= 1
 
+/**
+ * The outer row heights mirror Fenix's composable_browser_toolbar_height (64dp)
+ * and composable_browser_toolbar_height_small + browser_navbar_height_small (56+48dp).
+ * Never add a second row to simple mode: Gecko reserves only 64dp for it.
+ */
+internal fun dockPrimaryHeight(expandedNavigation: Boolean): Dp = if (expandedNavigation) 56.dp else 64.dp
+
+internal fun dockOriginWidth(
+    width: Dp,
+    leadingPageActions: Int,
+    inlineExtraActions: Int,
+    hasSearchSelector: Boolean = false,
+    showSearchGlyph: Boolean = false,
+): Dp {
+    val gap = if (width < 360.dp) 4.dp else 8.dp
+    val originPadding = if (leadingPageActions == 0) 12.dp else 0.dp
+    val selectorExtra = if (hasSearchSelector) 12.dp else 0.dp
+    val glyphReservation = if (showSearchGlyph) 28.dp else 0.dp
+    return width - 16.dp - 96.dp - gap * 2 - ((leadingPageActions + inlineExtraActions + 1) * 48).dp -
+        originPadding - selectorExtra - glyphReservation
+}
+
+private fun Action.hasFixedDockWidth(): Boolean = this is ActionButtonRes || this is ActionButton
+
+internal fun fitsDockActions(
+    width: Dp,
+    leading: List<Action>,
+    supplemental: List<Action>,
+    expandedNavigation: Boolean,
+    showSearchGlyph: Boolean = false,
+): Boolean {
+    // SearchSelector's native fixed total width is 60dp (52dp plus horizontal 4dp twice).
+    if (leading.any { !it.hasFixedDockWidth() && it !is SearchSelectorAction }) return false
+    if (!expandedNavigation && (supplemental.size > 1 || supplemental.any { !it.hasFixedDockWidth() })) {
+        return false
+    }
+    return dockOriginWidth(
+        width, leading.size, if (expandedNavigation) 0 else supplemental.size,
+        hasSearchSelector = leading.any { it is SearchSelectorAction },
+        showSearchGlyph = showSearchGlyph,
+    ) >= 96.dp
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DockAwareDisplayToolbar(
     displayState: DisplayState,
@@ -102,6 +151,7 @@ internal fun DockAwareDisplayToolbar(
     showDivider: Boolean,
     fallback: @Composable () -> Unit,
     navigationFallback: (@Composable () -> Unit)?,
+    expandedNavigation: Boolean = false,
 ) {
     val slots = remember(
         displayState.browserActionsStart,
@@ -125,8 +175,17 @@ internal fun DockAwareDisplayToolbar(
             fontScale = LocalDensity.current.fontScale,
             leadingPageActions = displayState.pageActionsStart.size,
         )
-        if (useDock && slots != null) {
-            BottomDock(displayState, slots, onInteraction, backgroundColor, outlineColor, showDivider, compact = maxWidth < 360.dp)
+        val keyboardVisible = WindowInsets.isImeVisible
+        val showSearchGlyph = displayState.pageActionsStart.isEmpty() && displayState.pageOrigin.url.isNullOrBlank()
+        if (useDock && !keyboardVisible && slots != null &&
+            fitsDockActions(maxWidth, displayState.pageActionsStart, slots.supplemental, expandedNavigation, showSearchGlyph)
+        ) {
+            BottomDock(
+                displayState, slots, onInteraction, backgroundColor, outlineColor, showDivider,
+                compact = maxWidth < 360.dp,
+                expandedNavigation = expandedNavigation,
+                showSearchGlyph = showSearchGlyph,
+            )
         } else {
             Column {
                 fallback()
@@ -160,21 +219,23 @@ private fun BottomDock(
     outlineColor: Color,
     showDivider: Boolean,
     compact: Boolean,
+    expandedNavigation: Boolean,
+    showSearchGlyph: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(color = backgroundColor) {
+    Surface(color = backgroundColor, modifier = Modifier.testTag("ARFOX_DOCK_SURFACE")) {
         Box(
             Modifier.fillMaxWidth().semantics {
                 testTagsAsResourceId = true
-                if (state.navigationActions.isNotEmpty()) testTag = NAVIGATION_BAR
+                if (expandedNavigation) testTag = NAVIGATION_BAR
             }
         ) {
             Column {
-                if (slots.supplemental.isNotEmpty()) {
+                if (expandedNavigation) {
                     // Expanded navigation, user shortcuts, reader/video actions remain available.
                     // No new state/store or imitation of the native page actions.
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                        modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 8.dp)
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -187,13 +248,13 @@ private fun BottomDock(
                     }
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = if (compact) 8.dp else 12.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().height(dockPrimaryHeight(expandedNavigation)).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
                 ) {
                     DockWell(slots.tabCounter, "ARFOX_DOCK_TABS_WELL", onInteraction)
                     Surface(
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = Modifier.weight(1f).height(48.dp),
                         color = colors.surfaceContainerHigh,
                         contentColor = colors.onSurface,
                         shape = RoundedCornerShape(24.dp),
@@ -208,7 +269,7 @@ private fun BottomDock(
                             val origin = state.pageOrigin
                             Origin(
                                 hint = origin.hint,
-                                modifier = Modifier.heightIn(min = 48.dp).weight(1f).testTag(ADDRESSBAR_URL_BOX)
+                                modifier = Modifier.height(48.dp).weight(1f).testTag(ADDRESSBAR_URL_BOX)
                                     .padding(start = if (state.pageActionsStart.isEmpty()) 12.dp else 0.dp),
                                 url = origin.url,
                                 title = origin.title,
@@ -217,7 +278,12 @@ private fun BottomDock(
                                 onClick = origin.onClick,
                                 onLongClick = origin.onLongClick,
                                 onInteraction = onInteraction,
+                                centerContent = true,
+                                showSearchGlyph = showSearchGlyph,
                             )
+                            if (!expandedNavigation && slots.supplemental.isNotEmpty()) {
+                                ActionContainer(slots.supplemental, onInteraction)
+                            }
                             // Change only the glyph; preserve highlight, click/long-click, and tag.
                             ActionContainer(
                                 listOf(slots.menu.copy(drawableResId = iconsR.drawable.mozac_ic_ellipsis_horizontal_24)),

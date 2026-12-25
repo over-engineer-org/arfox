@@ -123,7 +123,7 @@ jobs:
           MOZ_GRADLE_MAX_HEAP: 3g
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: |
-          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest'
+          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest' --tests '*ArfoxToolbarPositionTest'
           ./mach gradle :components:browser-thumbnails:testDebugUnitTest --tests '*OwnedThumbnailRequestTest'
           ./mach gradle :components:compose-browser-toolbar:testDebugUnitTest --tests '*ArfoxBottomDock*Test'
           ./mach gradle :components:compose-menu:testDebugUnitTest --tests '*MenuTest'

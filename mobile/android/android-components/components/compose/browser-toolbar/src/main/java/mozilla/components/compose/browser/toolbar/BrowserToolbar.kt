@@ -52,6 +52,7 @@ import mozilla.components.lib.state.ext.observeAsComposableState
  *   (outside the URL bounding box), leaving page actions unchanged.
  * @param showDivider Whether to show the divider on the edge of the toolbar facing the webpage.
  * @param bottomDock Optional browser-owned spec for compact bottom chrome.
+ * @param bottomDockExpanded Whether Fenix reserved the expanded 56dp toolbar plus 48dp navigation bar.
  * @param dockNavigationFallback The existing navigation bar when dock eligibility is not met or while editing.
  */
 @Composable
@@ -63,6 +64,7 @@ fun BrowserToolbar(
     showDivider: Boolean = true,
     bottomDock: BrowserBottomDockSpec? = null,
     dockNavigationFallback: (@Composable () -> Unit)? = null,
+    bottomDockExpanded: Boolean = false,
 ) {
     val uiState by store.observeAsComposableState { it }
     val backgroundColor = MaterialTheme.colorScheme.surface
@@ -122,6 +124,7 @@ fun BrowserToolbar(
                     showDivider = showDivider,
                     fallback = legacyDisplay,
                     navigationFallback = dockNavigationFallback,
+                    expandedNavigation = bottomDockExpanded,
                 )
             } else {
                 Column {

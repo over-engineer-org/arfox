@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ComposeView
 import androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
 import androidx.core.view.isVisible
@@ -198,6 +199,7 @@ class BrowserToolbarComposable(
                                             showDivider = !hasBottomStrip,
                                             bottomDock = if (customTabSession == null) arfoxBrowserBottomDock else null,
                                             dockNavigationFallback = if (customTabSession == null) navigationBarContent else null,
+                                            bottomDockExpanded = settings.isBottomExpandedToolbar(LocalConfiguration.current),
                                         )
                                         if (customTabSession != null) {
                                             navigationBarContent?.invoke()

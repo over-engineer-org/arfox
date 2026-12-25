@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Context.MODE_PRIVATE
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Environment
 import android.view.accessibility.AccessibilityManager
@@ -2923,18 +2924,19 @@ class Settings(
      *   rendered on. Don't use application's context!
      */
     fun getBrowserToolbarHeight(uiContext: Context): Int {
-        val isTallWindow = uiContext.resources.configuration.screenHeightDp > TALL_SCREEN_HEIGHT_DP
-        val isWideWindow = uiContext.resources.configuration.screenWidthDp > WIDE_SCREEN_WIDTH_DP
-        val isBottomExpandedOnTallNarrowWindow =
-            toolbarPosition == ToolbarPosition.BOTTOM && shouldUseExpandedToolbar && isTallWindow && !isWideWindow
         val dimen =
-            if (isBottomExpandedOnTallNarrowWindow) {
+            if (isBottomExpandedToolbar(uiContext.resources.configuration)) {
                 R.dimen.composable_browser_toolbar_height_small
             } else {
                 R.dimen.composable_browser_toolbar_height
             }
         return uiContext.pixelSizeFor(dimen)
     }
+
+    /** Both Gecko viewport sizing and composed bottom chrome must reserve the same toolbar mode. */
+    internal fun isBottomExpandedToolbar(configuration: Configuration): Boolean =
+        toolbarPosition == ToolbarPosition.BOTTOM && shouldUseExpandedToolbar &&
+            configuration.screenHeightDp > TALL_SCREEN_HEIGHT_DP && configuration.screenWidthDp <= WIDE_SCREEN_WIDTH_DP
 
     /** Indicates if the microsurvey feature is enabled. */
     var microsurveyFeatureEnabled by

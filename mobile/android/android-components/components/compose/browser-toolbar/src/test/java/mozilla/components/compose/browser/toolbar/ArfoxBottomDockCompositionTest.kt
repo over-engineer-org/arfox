@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButtonRes
 import mozilla.components.compose.browser.toolbar.concept.Action.TabCounterAction
@@ -55,7 +57,7 @@ class ArfoxBottomDockCompositionTest {
     )
 
     @Test
-    fun `dock preserves actual click routes and accessible minimum targets`() {
+    fun `dock preserves actual click routes and accessible minimum targets in simple mode`() {
         val events = mutableListOf<BrowserToolbarEvent>()
         val state = DisplayState(
             pageOrigin = PageOrigin(title = null, url = "https://example.com", onClick = EditOrigin),
@@ -84,6 +86,8 @@ class ArfoxBottomDockCompositionTest {
             }
         }
 
+        val surface = compose.onNodeWithTag("ARFOX_DOCK_SURFACE", useUnmergedTree = true)
+        assertEquals(64.dp, surface.getUnclippedBoundsInRoot().height)
         val left = compose.onNodeWithTag("ARFOX_DOCK_TABS_WELL", useUnmergedTree = true)
         val right = compose.onNodeWithTag("ARFOX_DOCK_PLUS_WELL", useUnmergedTree = true)
         left.assertWidthIsAtLeast(48.dp)
@@ -92,6 +96,7 @@ class ArfoxBottomDockCompositionTest {
         assertTrue(left.getUnclippedBoundsInRoot().right <= origin.getUnclippedBoundsInRoot().left)
         assertTrue(origin.getUnclippedBoundsInRoot().right <= right.getUnclippedBoundsInRoot().left)
         compose.onNodeWithTag("old-layout").assertDoesNotExist()
+        assertTrue(origin.getUnclippedBoundsInRoot().width >= 96.dp)
         compose.onNodeWithTag(TABS_COUNTER).performClick()
         origin.performTouchInput { click() }
         compose.onNodeWithTag("site-info").performClick()
@@ -101,5 +106,45 @@ class ArfoxBottomDockCompositionTest {
         compose.runOnIdle {
             assertEquals(listOf(OpenTabs, EditOrigin, SiteInfo, Reader, OpenMenu, OpenNew), events)
         }
+    }
+    @Test
+    fun `expanded mode reserves native 104dp and keeps supplemental row actions`() {
+        val state = DisplayState(
+            pageOrigin = PageOrigin(title = null, url = "https://example.com", onClick = EditOrigin),
+            pageActionsStart = listOf(action(android.R.string.ok, "site-info", SiteInfo)),
+            pageActionsEnd = listOf(action(android.R.string.yes, "reader", Reader)),
+            navigationActions = listOf(
+                TabCounterAction(3, "Tabs", false, OpenTabs, LongTabs),
+                action(android.R.string.cancel, "menu", OpenMenu),
+                action(android.R.string.no, "plus", OpenNew),
+                action(android.R.string.untitled, "extra", Reader),
+            ),
+        )
+        val seen = mutableListOf<BrowserToolbarEvent>()
+        compose.setContent {
+            AcornTheme {
+                Box(Modifier.width(400.dp)) {
+                    DockAwareDisplayToolbar(
+                        displayState = state,
+                        spec = BrowserBottomDockSpec(android.R.string.cancel, setOf(android.R.string.no)) { null },
+                        onInteraction = { seen.add(it) },
+                        backgroundColor = MaterialTheme.colorScheme.surface,
+                        outlineColor = MaterialTheme.colorScheme.outline,
+                        showDivider = true,
+                        fallback = { Box(Modifier.testTag("old-layout")) },
+                        navigationFallback = null,
+                        expandedNavigation = true,
+                    )
+                }
+            }
+        }
+        assertEquals(104.dp, compose.onNodeWithTag("ARFOX_DOCK_SURFACE", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot().height)
+        val origin = compose.onNodeWithTag(ADDRESSBAR_URL_BOX, useUnmergedTree = true)
+        val reader = compose.onNodeWithTag("reader", useUnmergedTree = true)
+        assertTrue(reader.getUnclippedBoundsInRoot().bottom <= origin.getUnclippedBoundsInRoot().top)
+        compose.onNodeWithTag("reader").performClick()
+        compose.onNodeWithTag("extra").performClick()
+        compose.runOnIdle { assertEquals(listOf(Reader, Reader), seen) }
     }
 }

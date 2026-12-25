@@ -16,7 +16,10 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement.Center
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,6 +41,7 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role.Companion.Button
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,6 +71,7 @@ import mozilla.components.compose.browser.toolbar.utils.sanitizeUrlForDisplay
 import mozilla.components.compose.browser.toolbar.utils.truncateUrlAroundDomain
 import mozilla.components.support.ktx.kotlin.getRegistrableDomainIndexRange
 import mozilla.components.support.utils.ClipboardHandler
+import mozilla.components.ui.icons.R as iconsR
 
 private const val URL_TEXT_SIZE_ALONE = 15
 private const val URL_TEXT_SIZE_WITH_TITLE = 12
@@ -83,6 +88,8 @@ private const val FADE_LENGTH = 66
  * @param onLongClick Optional [BrowserToolbarInteraction] describing how to handle this layout being long clicked. To
  *   ensure long clicks handling the normal click behavior should also be set.
  * @param onInteraction [BrowserToolbarInteraction] to be dispatched when this layout is interacted with.
+ * @param centerContent Center short title/origin content inside the opt-in bottom dock.
+ * @param showSearchGlyph Show a decorative search glyph when no page security action is present.
  * @param onInteraction Callback for handling [BrowserToolbarEvent]s on user interactions.
  */
 @Composable
@@ -96,6 +103,8 @@ internal fun Origin(
     contextualMenuOptions: List<ContextualMenuOption> = emptyList(),
     onClick: BrowserToolbarEvent?,
     onLongClick: BrowserToolbarEvent?,
+    centerContent: Boolean = false,
+    showSearchGlyph: Boolean = false,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {
     val view = LocalView.current
@@ -128,7 +137,7 @@ internal fun Origin(
 
     CompositionLocalProvider(LocalIndication provides NoRippleIndication) {
         Box(
-            contentAlignment = Alignment.CenterStart,
+            contentAlignment = if (centerContent) Alignment.Center else Alignment.CenterStart,
             modifier =
                 modifier
                     .clearAndSetSemantics {
@@ -155,7 +164,11 @@ internal fun Origin(
                         shouldReactToLongClicks
                     },
         ) {
-            Column(verticalArrangement = Center) {
+            Column(
+                modifier = if (showSearchGlyph) Modifier.padding(start = 28.dp) else Modifier,
+                verticalArrangement = Center,
+                horizontalAlignment = if (centerContent) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
                 val hasTitle = !title.isNullOrBlank()
                 if (hasTitle) {
                     Title(title = title, textGravity = textGravity)
@@ -165,6 +178,15 @@ internal fun Origin(
                     url = urlToShow,
                     fontSize = urlTextSize,
                     color = getUrlColor(showUrlOnly = hasTitle || urlToShow == hint),
+                )
+            }
+
+            if (showSearchGlyph) {
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_search_24),
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.CenterStart).size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 

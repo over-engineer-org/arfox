@@ -62,6 +62,21 @@ class ArfoxBottomDockRoutingTest {
     }
 
     @Test
+    fun `dock matches Gecko viewport reservation and does not squeeze the origin`() {
+        assertEquals(64.dp, dockPrimaryHeight(false))
+        assertEquals(56.dp, dockPrimaryHeight(true))
+        assertEquals(104.dp, dockPrimaryHeight(true) + 48.dp)
+        assertEquals(104.dp, dockOriginWidth(320.dp, 1, 0))
+        assertEquals(88.dp, dockOriginWidth(360.dp, 1, 1))
+        assertEquals(128.dp, dockOriginWidth(400.dp, 1, 1))
+        assertTrue(fitsDockActions(320.dp, listOf(action(1)), emptyList(), false))
+        assertFalse(fitsDockActions(360.dp, listOf(action(1)), listOf(action(2)), false))
+        assertTrue(fitsDockActions(400.dp, listOf(action(1)), listOf(action(2)), false))
+        assertFalse(fitsDockActions(400.dp, listOf(action(1)), listOf(action(2), action(3)), false))
+        assertTrue(fitsDockActions(400.dp, listOf(action(1)), listOf(action(2), action(3)), true))
+    }
+
+    @Test
     fun `phone and expanded fallback layout boundaries are deterministic`() {
         assertTrue(supportsBottomDock(320.dp, 480.dp, 1f, 1))
         assertTrue(supportsBottomDock(599.dp, 800.dp, 1.49f, 0))
