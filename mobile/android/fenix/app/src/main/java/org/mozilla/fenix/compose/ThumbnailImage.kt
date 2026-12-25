@@ -119,7 +119,7 @@ fun ThumbnailImage(
             val storage = components.core.thumbnailStorage
 
             DisposableEffect(request) {
-                if (!state.hasLoaded) {
+                val loadJob = if (!state.hasLoaded) {
                     scope.launch {
                         val thumbnailBitmap = storage.loadThumbnail(request).await()
                         thumbnailBitmap?.prepareToDraw()
@@ -129,9 +129,14 @@ fun ThumbnailImage(
                                 hasLoaded = true,
                             )
                     }
+                } else {
+                    null
                 }
 
                 onDispose {
+                    // A resize or reused item changes the request. Do not publish a late image
+                    // into the old state after disposal.
+                    loadJob?.cancel()
                     // Recycle the bitmap to liberate the RAM. Without this, a list of [ThumbnailImage]
                     // will bloat the memory. This is a trade-off, however, as the bitmap
                     // will be re-fetched if this Composable is disposed and re-loaded.
