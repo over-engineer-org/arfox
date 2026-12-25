@@ -196,8 +196,12 @@ class BrowserToolbarComposable(
                                             useMinimalBottomToolbarWhenEnteringText =
                                                 settings.shouldUseMinimalBottomToolbarWhenEnteringText,
                                             showDivider = !hasBottomStrip,
+                                            bottomDock = if (customTabSession == null) arfoxBrowserBottomDock else null,
+                                            dockNavigationFallback = if (customTabSession == null) navigationBarContent else null,
                                         )
-                                        navigationBarContent?.invoke()
+                                        if (customTabSession != null) {
+                                            navigationBarContent?.invoke()
+                                        }
                                     }
                                 }
                         }

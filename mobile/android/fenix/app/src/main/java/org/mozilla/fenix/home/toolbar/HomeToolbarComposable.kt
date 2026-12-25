@@ -178,10 +178,6 @@ internal class HomeToolbarComposable(
                 }
 
                 AddressBar(wallpaperTextColor = wallpaperTextColor)
-
-                if (shouldUseBottomToolbar) {
-                    navigationBarContent?.invoke()
-                }
             }
 
             if (!shouldUseBottomToolbar) {
@@ -222,6 +218,8 @@ internal class HomeToolbarComposable(
                         store = toolbarStore,
                         browserActionsColor = wallpaperTextColor,
                         showDivider = false,
+                        bottomDock = if (settings.shouldUseBottomToolbar) arfoxHomeBottomDock else null,
+                        dockNavigationFallback = if (settings.shouldUseBottomToolbar) navigationBarContent else null,
                     )
                 }
             }
