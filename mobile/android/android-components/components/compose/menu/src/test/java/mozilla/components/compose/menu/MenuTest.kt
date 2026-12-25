@@ -627,12 +627,48 @@ class MenuTest {
             next(action)
         }
 
+    @Test
+    fun `layered menu keeps customized groups and native action dispatch`() {
+        val events = mutableListOf<MenuAction>()
+        val first = row("First").copy(items = listOf(item("First").copy(onClickEvent = LayeredFirst)))
+        val second = row("Second").copy(items = listOf(item("Second").copy(onClickEvent = LayeredSecond)))
+        val store = setMenu(listOf(first, second), middleware = recording(events), layeredChrome = true)
+        val firstBefore = composeTestRule.onNodeWithText("First").getUnclippedBoundsInRoot()
+        val secondBefore = composeTestRule.onNodeWithText("Second").getUnclippedBoundsInRoot()
+        assertTrue(firstBefore.top < secondBefore.top)
+        composeTestRule.onNodeWithText("First").performClick()
+
+        composeTestRule.runOnIdle { store.dispatch(MenuAction.Update(listOf(second, first))) }
+        val firstAfter = composeTestRule.onNodeWithText("First").getUnclippedBoundsInRoot()
+        val secondAfter = composeTestRule.onNodeWithText("Second").getUnclippedBoundsInRoot()
+        assertTrue(secondAfter.top < firstAfter.top)
+        composeTestRule.onNodeWithText("Second").performClick()
+        assertEquals(listOf<MenuAction>(LayeredFirst, LayeredSecond), events.filterIsInstance<MenuEvent>())
+    }
+
+    @Test
+    fun `layered menu keeps sticky controls visible and scrollable actions reachable`() {
+        setMenu(
+            listOf(stickyGroup("Header")) + List(16) { row("Action $it") } + stickyGroup("Footer"),
+            layeredChrome = true,
+        )
+        composeTestRule.onNodeWithContentDescription("Header").assertIsDisplayed()
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Action 15"))
+        composeTestRule.onNodeWithText("Action 15").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Header").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Footer").assertIsDisplayed()
+    }
+
+    private data object LayeredFirst : MenuEvent
+    private data object LayeredSecond : MenuEvent
+
     private fun setMenu(
         groups: List<MenuItemsGroup>,
         attribution: MenuAttribution? = null,
         middleware: List<Middleware<MenuState, MenuAction>> = emptyList(),
         maxHeight: Dp = 300.dp,
         menuOffset: Dp = 0.dp,
+        layeredChrome: Boolean = false,
     ): MenuStore {
         val store = MenuStore(initialState = MenuState(groups, attribution), middleware = middleware)
         composeTestRule.setContent {
@@ -641,6 +677,7 @@ class MenuTest {
                     Menu(
                         store,
                         Modifier.offset(y = menuOffset).width(320.dp).heightIn(max = maxHeight).testTag("menu"),
+                        layeredChrome = layeredChrome,
                     )
                 }
             }
