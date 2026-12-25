@@ -74,6 +74,7 @@ private val RowHeight = 48.dp
 /**
  * Top-level UI for displaying the banner in [TabsTray].
  *
+ * @param showPageNavigation Whether this banner owns the deck destinations (compact layout).
  * @param state The current snapshot of [TabsTrayState].
  * @param onAction Invoked to pass upwards a [TabsTrayAction] in response to a UI event.
  * @param onTabPageIndicatorClicked Invoked when the user clicks on a tab page indicator.
@@ -103,6 +104,7 @@ fun TabsTrayBanner(
     onTabsTrayPbmLockedDismiss: () -> Unit,
     onTabAutoCloseBannerDismiss: () -> Unit,
     onTabAutoCloseBannerShown: () -> Unit,
+    showPageNavigation: Boolean = true,
 ) {
     val isInMultiSelectMode by
         remember(state.mode) {
@@ -148,7 +150,7 @@ fun TabsTrayBanner(
                 onMakeSelectedTabsInactive = onForceSelectedTabsAsInactiveClick,
                 onAddToTabGroup = { onAction(TabGroupAction.AddToTabGroup) },
             )
-        } else {
+        } else if (showPageNavigation) {
             Text(
                 text = stringResource(R.string.arfox_tab_deck_title),
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
