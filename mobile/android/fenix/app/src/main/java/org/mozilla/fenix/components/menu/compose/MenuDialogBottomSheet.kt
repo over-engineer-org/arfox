@@ -8,9 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -23,7 +21,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import mozilla.components.compose.base.BottomSheetHandle
 import mozilla.components.compose.base.theme.ArdiaTokens
-import mozilla.components.compose.base.theme.ardiaPanelColor
 
 /**
  * The menu dialog bottom sheet.
@@ -51,11 +48,12 @@ fun MenuDialogBottomSheet(
     Box {
         Column(
             modifier =
-                Modifier.background(
-                        color = ardiaPanelColor(),
+                Modifier.fillMaxWidth().background(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = cornerShape,
                     )
-                    .nestedScroll(rememberNestedScrollInteropConnection())
+                    .nestedScroll(rememberNestedScrollInteropConnection()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (menuHandleState.visible) {
                 MenuBottomSheetHandle(
@@ -100,8 +98,7 @@ private fun MenuBottomSheetHandle(
                             Color.Transparent
                         },
                     shape = cornerShape,
-                )
-                .verticalScroll(rememberScrollState()),
+                ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BottomSheetHandle(

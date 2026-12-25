@@ -277,6 +277,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                         store = menuStore,
                         modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
                         onHeaderDarkBackgroundChanged = { isHeaderDark = it },
+                        layeredChrome = true,
                     )
                 }
 

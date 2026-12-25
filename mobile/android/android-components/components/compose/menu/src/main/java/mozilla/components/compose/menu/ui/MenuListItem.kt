@@ -95,7 +95,7 @@ internal fun MenuListItem(
     Row(
         modifier =
             modifier
-                .background(MaterialTheme.colorScheme.surfaceBright)
+                .background(menuItemSurfaceColor())
                 .height(IntrinsicSize.Min)
                 .menuImpression(onShownEvent = onShownEvent, onInteraction = onInteraction),
         verticalAlignment = CenterVertically,

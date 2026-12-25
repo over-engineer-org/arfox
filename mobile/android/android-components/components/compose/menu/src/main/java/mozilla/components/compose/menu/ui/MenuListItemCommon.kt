@@ -5,6 +5,7 @@
 package mozilla.components.compose.menu.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -225,6 +227,14 @@ internal fun getListItemShape(
     itemIndex: Int,
     totalItems: Int,
 ): Shape {
+    if (LocalLayeredMenuChrome.current) {
+        return when {
+            totalItems == 1 -> RoundedCornerShape(18.dp)
+            itemIndex == 0 -> RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
+            itemIndex == totalItems - 1 -> RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
+            else -> RoundedCornerShape(4.dp)
+        }
+    }
     if (totalItems == 1) {
         return MaterialTheme.shapes.extraLarge
     }

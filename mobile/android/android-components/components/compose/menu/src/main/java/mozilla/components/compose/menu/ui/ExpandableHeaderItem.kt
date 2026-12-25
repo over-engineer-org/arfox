@@ -211,7 +211,7 @@ internal fun ExpandableMenuItemHeader(
     Row(
         modifier =
             modifier
-                .background(MaterialTheme.colorScheme.surfaceBright)
+                .background(menuItemSurfaceColor())
                 .defaultMinSize(
                     minHeight =
                         when (summary) {

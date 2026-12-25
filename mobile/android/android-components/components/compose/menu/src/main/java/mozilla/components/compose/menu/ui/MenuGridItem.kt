@@ -5,6 +5,7 @@
 package mozilla.components.compose.menu.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +62,7 @@ internal fun MenuGridItem(
     val description = contentDescription?.value
     val backgroundColor =
         if (showContainer) {
-            MaterialTheme.colorScheme.surfaceBright
+            menuItemSurfaceColor()
         } else {
             Color.Transparent
         }
@@ -70,6 +71,13 @@ internal fun MenuGridItem(
         modifier
             .clip(shape)
             .background(backgroundColor)
+            .then(
+                if (showContainer && LocalLayeredMenuChrome.current) {
+                    Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                } else {
+                    Modifier
+                }
+            )
             .menuItemClickableBehavior(
                 state = state,
                 role = Button,

@@ -4,11 +4,15 @@
 
 package mozilla.components.compose.menu.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
@@ -34,13 +38,23 @@ internal fun ListMenuItemsGroup(
     modifier: Modifier = Modifier,
 ) {
     val isBanner = items.singleOrNull() is BannerMenuItem
+    val layered = LocalLayeredMenuChrome.current
+    val groupShape = if (layered) RoundedCornerShape(18.dp) else MaterialTheme.shapes.extraLarge
 
     Column(
         modifier =
             modifier
-                .then(if (isBanner) Modifier else Modifier.clip(MaterialTheme.shapes.extraLarge))
+                .then(
+                    when {
+                        isBanner -> Modifier
+                        layered -> Modifier.clip(groupShape)
+                            .background(MaterialTheme.colorScheme.outlineVariant)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, groupShape)
+                        else -> Modifier.clip(groupShape)
+                    }
+                )
                 .menuListGroupSemantics(items.size),
-        verticalArrangement = Arrangement.spacedBy(AcornTheme.layout.space.static25),
+        verticalArrangement = Arrangement.spacedBy(if (layered) 1.dp else AcornTheme.layout.space.static25),
     ) {
         items.forEachIndexed { index, it ->
             val shape = getListItemShape(itemIndex = index, totalItems = items.size)

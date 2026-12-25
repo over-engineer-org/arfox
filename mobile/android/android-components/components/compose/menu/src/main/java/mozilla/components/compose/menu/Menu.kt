@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +45,7 @@ import mozilla.components.compose.menu.store.MenuState
 import mozilla.components.compose.menu.store.MenuStore
 import mozilla.components.compose.menu.ui.ListMenuItemsGroup
 import mozilla.components.compose.menu.ui.LocalMenuViewport
+import mozilla.components.compose.menu.ui.LocalLayeredMenuChrome
 import mozilla.components.compose.menu.ui.MenuAttribution
 import mozilla.components.compose.menu.ui.MenuGridContainer
 import mozilla.components.compose.menu.ui.MenuItemIconRes
@@ -58,6 +60,7 @@ import mozilla.components.ui.icons.R as iconsR
  * @param modifier [Modifier] to be applied to the menu container.
  * @param onHeaderDarkBackgroundChanged Optional callback invoked when the sticky header's dark background state
  *   changes.
+ * @param layeredChrome Opt in to wider, separated tonal cards for the browser menu.
  */
 @Suppress("CognitiveComplexMethod")
 @Composable
@@ -65,80 +68,89 @@ fun Menu(
     store: MenuStore,
     modifier: Modifier = Modifier,
     onHeaderDarkBackgroundChanged: ((Boolean) -> Unit)? = null,
+    layeredChrome: Boolean = false,
 ) {
-    Surface(
-        modifier = modifier.padding(horizontal = ArdiaTokens.Spacing.page),
-        shape = RoundedCornerShape(ArdiaTokens.Corners.panel),
-        color = ardiaPanelColor(),
-        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
-    ) {
-        val onInteraction: (MenuEvent) -> Unit = remember(store) { { store.dispatch(it) } }
-        val menuState by store.observeAsComposableState { it }
-        val menuGroups = menuState.menuGroups
-        val attribution = menuState.attribution
-
-        val headerGroup = menuGroups.firstOrNull()?.takeIf { it.isSticky }
-        val footerGroup = menuGroups.lastOrNull()?.takeIf { menuGroups.size > 1 && it.isSticky }
-        val scrollableGroups =
-            menuGroups.drop(if (headerGroup != null) 1 else 0).dropLast(if (footerGroup != null) 1 else 0)
-
-        val listState = rememberLazyListState()
-
-        val isScrollable = listState.canScrollForward || listState.canScrollBackward
-        val isHeaderDark = headerGroup != null && isScrollable
-
-        LaunchedEffect(isHeaderDark) {
-            onHeaderDarkBackgroundChanged?.invoke(isHeaderDark)
-        }
-
-        val stickyBackgroundColor =
-            if (isScrollable) {
-                MaterialTheme.colorScheme.surfaceContainerHigh
+    CompositionLocalProvider(LocalLayeredMenuChrome provides layeredChrome) {
+        Surface(
+            modifier = if (layeredChrome) {
+                modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 12.dp, bottom = 8.dp)
             } else {
-                MaterialTheme.colorScheme.surfaceContainer
+                modifier.padding(horizontal = ArdiaTokens.Spacing.page)
+            },
+            shape = RoundedCornerShape(if (layeredChrome) 20.dp else ArdiaTokens.Corners.panel),
+            color = if (layeredChrome) MaterialTheme.colorScheme.surfaceContainerLow else ardiaPanelColor(),
+            border = if (layeredChrome) null else BorderStroke(1.dp, ardiaPanelBorderColor()),
+        ) {
+            val onInteraction: (MenuEvent) -> Unit = remember(store) { { store.dispatch(it) } }
+            val menuState by store.observeAsComposableState { it }
+            val menuGroups = menuState.menuGroups
+            val attribution = menuState.attribution
+
+            val headerGroup = menuGroups.firstOrNull()?.takeIf { it.isSticky }
+            val footerGroup = menuGroups.lastOrNull()?.takeIf { menuGroups.size > 1 && it.isSticky }
+            val scrollableGroups =
+                menuGroups.drop(if (headerGroup != null) 1 else 0).dropLast(if (footerGroup != null) 1 else 0)
+
+            val listState = rememberLazyListState()
+
+            val isScrollable = listState.canScrollForward || listState.canScrollBackward
+            val isHeaderDark = headerGroup != null && isScrollable
+
+            LaunchedEffect(isHeaderDark) {
+                onHeaderDarkBackgroundChanged?.invoke(isHeaderDark)
             }
 
-        Column {
-            if (attribution?.showAtTop == true) {
-                MenuAttribution(attribution = attribution)
-            }
+            val stickyBackgroundColor =
+                if (layeredChrome) {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                } else if (isScrollable) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                }
 
-            if (headerGroup != null) {
-                MenuHeader(
-                    headerGroup = headerGroup,
-                    showDivider = listState.canScrollBackward,
+            Column {
+                if (attribution?.showAtTop == true) {
+                    MenuAttribution(attribution = attribution)
+                }
+
+                if (headerGroup != null) {
+                    MenuHeader(
+                        headerGroup = headerGroup,
+                        showDivider = listState.canScrollBackward,
+                        onInteraction = onInteraction,
+                        backgroundColor = stickyBackgroundColor,
+                    )
+                }
+
+                MenuContent(
+                    listState = listState,
+                    scrollableGroups = scrollableGroups,
                     onInteraction = onInteraction,
-                    backgroundColor = stickyBackgroundColor,
+                    topPadding =
+                        when {
+                            headerGroup == null -> AcornTheme.layout.space.static100
+                            headerGroup.isTitledGrid() -> AcornTheme.layout.space.static150
+                            scrollableGroups.firstOrNull()?.isBanner() == true -> AcornTheme.layout.space.static100
+                            else -> 0.dp
+                        },
+                    bottomPadding =
+                        if (footerGroup == null || footerGroup.isTitledGrid()) AcornTheme.layout.space.static100 else 0.dp,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-            }
 
-            MenuContent(
-                listState = listState,
-                scrollableGroups = scrollableGroups,
-                onInteraction = onInteraction,
-                topPadding =
-                    when {
-                        headerGroup == null -> AcornTheme.layout.space.static100
-                        headerGroup.isTitledGrid() -> AcornTheme.layout.space.static150
-                        scrollableGroups.firstOrNull()?.isBanner() == true -> AcornTheme.layout.space.static100
-                        else -> 0.dp
-                    },
-                bottomPadding =
-                    if (footerGroup == null || footerGroup.isTitledGrid()) AcornTheme.layout.space.static100 else 0.dp,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+                if (footerGroup != null) {
+                    MenuFooter(
+                        footerGroup = footerGroup,
+                        showDivider = listState.canScrollForward,
+                        onInteraction = onInteraction,
+                        backgroundColor = stickyBackgroundColor,
+                    )
+                }
 
-            if (footerGroup != null) {
-                MenuFooter(
-                    footerGroup = footerGroup,
-                    showDivider = listState.canScrollForward,
-                    onInteraction = onInteraction,
-                    backgroundColor = stickyBackgroundColor,
-                )
-            }
-
-            if (attribution?.showAtTop == false) {
-                MenuAttribution(attribution = attribution)
+                if (attribution?.showAtTop == false) {
+                    MenuAttribution(attribution = attribution)
+                }
             }
         }
     }
@@ -167,7 +179,7 @@ private fun MenuContent(
                     top = topPadding,
                     bottom = bottomPadding,
                 ),
-            verticalArrangement = Arrangement.spacedBy(AcornTheme.layout.space.static150),
+            verticalArrangement = Arrangement.spacedBy(if (LocalLayeredMenuChrome.current) 14.dp else AcornTheme.layout.space.static150),
         ) {
             scrollableGroups.forEach { group ->
                 item(key = group.id) {

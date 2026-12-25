@@ -5,6 +5,7 @@
 package mozilla.components.compose.menu.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,7 @@ internal fun MenuGridContainer(
     backgroundColor: Color = if (isSticky) MaterialTheme.colorScheme.surface else Color.Transparent,
 ) {
     val displayedItems = items.displayedInGrid()
+    val layered = LocalLayeredMenuChrome.current
     Row(
         modifier =
             modifier
@@ -62,6 +64,7 @@ internal fun MenuGridContainer(
         horizontalArrangement =
             Arrangement.spacedBy(
                 when {
+                    layered -> 6.dp
                     isSticky && !showTitles -> AcornTheme.layout.space.static100
                     isSticky -> AcornTheme.layout.space.static50
                     else -> AcornTheme.layout.space.static25
@@ -102,7 +105,9 @@ private fun RowScope.GridGroupContent(
     items.forEachIndexed { index, item ->
         val icon = item.icon ?: return@forEachIndexed
         val shape =
-            if (isSticky) {
+            if (LocalLayeredMenuChrome.current) {
+                RoundedCornerShape(14.dp)
+            } else if (isSticky) {
                 RectangleShape
             } else {
                 getGridItemShape(index, items.size)
@@ -118,7 +123,7 @@ private fun RowScope.GridGroupContent(
             icon = icon,
             state = item.state,
             onLongClickEvent = item.onLongClickEvent,
-            showContainer = !isSticky,
+            showContainer = !isSticky || LocalLayeredMenuChrome.current,
             shape = shape,
         )
     }
