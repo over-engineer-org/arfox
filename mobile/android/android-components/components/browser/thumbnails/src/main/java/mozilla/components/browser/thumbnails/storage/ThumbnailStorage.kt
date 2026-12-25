@@ -14,6 +14,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import mozilla.components.browser.thumbnails.R
 import mozilla.components.browser.thumbnails.utils.ThumbnailDiskCache
@@ -36,7 +38,7 @@ internal val privateDiskCache = ThumbnailDiskCache(isPrivate = true)
 /** Thumbnail storage layer which handles saving and loading the thumbnail from the disk cache. */
 class ThumbnailStorage(
     private val context: Context,
-    jobDispatcher: CoroutineDispatcher =
+    private val jobDispatcher: CoroutineDispatcher =
         Executors.newFixedThreadPool(
                 THREADS,
                 NamedThreadFactory("ThumbnailStorage"),
@@ -69,22 +71,35 @@ class ThumbnailStorage(
         }
     }
 
-    /** Asynchronously loads a thumbnail [Bitmap] for the given [ImageLoadRequest]. */
+    /** Backwards-compatible deferred request used by existing view loaders. */
     fun loadThumbnail(request: ImageLoadRequest): Deferred<Bitmap?> = scope.async {
-        loadThumbnailInternal(request).also { loadedThumbnail ->
-            if (loadedThumbnail != null) {
-                logger.debug(
-                    "Loaded thumbnail from disk (id = ${request.id}, " +
-                        "generationId = ${loadedThumbnail.generationId})"
-                )
-            } else {
-                logger.debug("No thumbnail loaded (id = ${request.id})")
-            }
-        }
+        loadThumbnailForCaller(request)
     }
 
+    /**
+     * Load a thumbnail with the lifetime of the calling coroutine. The caller owns a delivered
+     * bitmap; a result abandoned before delivery is released here.
+     */
+    suspend fun loadThumbnailForCaller(request: ImageLoadRequest): Bitmap? =
+        loadOwnedThumbnail(
+            dispatcher = jobDispatcher,
+            releaseUndelivered = { bitmap -> bitmap?.recycle() },
+        ) {
+            loadThumbnailInternal(request).also { loadedThumbnail ->
+                if (loadedThumbnail != null) {
+                    logger.debug(
+                        "Loaded thumbnail from disk (id = ${request.id}, " +
+                            "generationId = ${loadedThumbnail.generationId})"
+                    )
+                } else {
+                    logger.debug("No thumbnail loaded (id = ${request.id})")
+                }
+            }
+        }
+
     @WorkerThread
-    private fun loadThumbnailInternal(request: ImageLoadRequest): Bitmap? {
+    private suspend fun loadThumbnailInternal(request: ImageLoadRequest): Bitmap? {
+        currentCoroutineContext().ensureActive()
         val desiredSize =
             DesiredSize(
                 targetSize = request.size,
@@ -100,6 +115,8 @@ class ThumbnailStorage(
                 sharedDiskCache.getThumbnailData(context, request)
             }
 
+        // A superseded request must not enter a potentially expensive blocking decode.
+        currentCoroutineContext().ensureActive()
         if (data != null) {
             return decoders.decode(data, desiredSize)
         }

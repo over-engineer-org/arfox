@@ -121,7 +121,7 @@ fun ThumbnailImage(
             DisposableEffect(request) {
                 val loadJob = if (!state.hasLoaded) {
                     scope.launch {
-                        val thumbnailBitmap = storage.loadThumbnail(request).await()
+                        val thumbnailBitmap = storage.loadThumbnailForCaller(request)
                         thumbnailBitmap?.prepareToDraw()
                         state =
                             ThumbnailImageState(
@@ -134,8 +134,8 @@ fun ThumbnailImage(
                 }
 
                 onDispose {
-                    // A resize or reused item changes the request. Do not publish a late image
-                    // into the old state after disposal.
+                    // Cancellation owns the worker request as well as this UI state. The storage
+                    // helper discards any decoded bitmap abandoned before delivery.
                     loadJob?.cancel()
                     // Recycle the bitmap to liberate the RAM. Without this, a list of [ThumbnailImage]
                     // will bloat the memory. This is a trade-off, however, as the bitmap
