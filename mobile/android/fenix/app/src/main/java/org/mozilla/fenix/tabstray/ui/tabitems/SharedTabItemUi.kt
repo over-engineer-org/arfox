@@ -91,7 +91,7 @@ val thumbnailShape: Shape
         )
 
 // The touch target size of a tab's header icon
-val TabHeaderIconTouchTargetSize = 40.dp
+val TabHeaderIconTouchTargetSize = 48.dp
 
 val TabListFirstItemShape: Shape
     @Composable
@@ -406,7 +406,7 @@ fun tabItemConditionalBorder(selectionState: TabsTrayItemSelectionState): Border
     return if (selectionState.isFocused && selectionState.focusEnabled) {
         tabItemBorderFocused()
     } else {
-        null
+        BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
