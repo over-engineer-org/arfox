@@ -8,16 +8,18 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
@@ -35,12 +37,10 @@ internal fun MenuScaffold(
     header: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         header()
 
-        Row(modifier = Modifier.verticalScroll(rememberScrollState()).fillMaxWidth()) {
-            Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100))
-        }
+        Spacer(modifier = Modifier.height(FirefoxTheme.layout.space.static100))
 
         if (scrollState.canScrollBackward) {
             HorizontalDivider()
@@ -48,7 +48,9 @@ internal fun MenuScaffold(
 
         Column(
             modifier =
-                Modifier.verticalScroll(scrollState)
+                Modifier.widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
                     .padding(
                         start = FirefoxTheme.layout.space.static200,
                         top = FirefoxTheme.layout.space.static150,
