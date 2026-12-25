@@ -5,4 +5,9 @@
 <resources>
     <!-- Opens the existing tab manager page backed by Firefox Sync. -->
     <string name="arfox_synced_tabs">Synced tabs</string>
+    <!-- Short, visible labels for the compact tab manager navigation. -->
+    <string name="arfox_tab_private">Private</string>
+    <string name="arfox_tab_open">Open</string>
+    <string name="arfox_tab_groups">Groups</string>
+    <string name="arfox_tab_synced">Synced</string>
 </resources>

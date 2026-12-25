@@ -23,6 +23,12 @@ class ArfoxDeckFrameTest {
     }
 
     @Test
+    fun `large text on expanded windows uses full-width navigation`() {
+        assertFalse(supportsDeckRail(1280.dp, 800.dp, fontScale = 1.5f))
+        assertFalse(supportsDeckRail(1280.dp, 800.dp, fontScale = 2f))
+    }
+
+    @Test
     fun `expanded windows with usable height get the rail at the boundary`() {
         assertTrue(supportsDeckRail(840.dp, 480.dp))
         assertTrue(supportsDeckRail(1280.dp, 800.dp))

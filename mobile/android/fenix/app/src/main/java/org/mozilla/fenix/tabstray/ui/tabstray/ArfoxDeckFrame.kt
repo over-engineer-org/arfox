@@ -31,8 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,7 +52,8 @@ import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 
 /** Use available window space, not a physical device classification. */
-internal fun supportsDeckRail(width: Dp, height: Dp): Boolean = width >= 840.dp && height >= 480.dp
+internal fun supportsDeckRail(width: Dp, height: Dp, fontScale: Float = 1f): Boolean =
+    width >= 840.dp && height >= 480.dp && fontScale < 1.5f
 
 /** Both layouts share the very same pager, tab state, private lock, sync state and mutation callbacks. */
 @Composable
@@ -61,7 +64,7 @@ internal fun ArfoxDeckFrame(
     content: @Composable (Boolean) -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val showRail = supportsDeckRail(maxWidth, maxHeight) && state.mode is TabsTrayState.Mode.Normal
+        val showRail = supportsDeckRail(maxWidth, maxHeight, LocalDensity.current.fontScale) && state.mode is TabsTrayState.Mode.Normal
         Row(Modifier.fillMaxSize()) {
             if (showRail) {
                 DeckRail(state, onPage)
@@ -76,6 +79,9 @@ internal fun ArfoxDeckFrame(
 @Composable
 private fun DeckRail(state: TabsTrayState, onPage: (Page) -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val syncedCount = remember(state.sync.syncedTabs) {
+        state.sync.syncedTabs.filterIsInstance<SyncedTabsListItem.DeviceSection>().sumOf { it.tabs.size }
+    }
     Column(
         modifier = Modifier
             .fillMaxHeight()
@@ -123,7 +129,7 @@ private fun DeckRail(state: TabsTrayState, onPage: (Page) -> Unit) {
                 page == Page.NormalTabs -> state.normalTabsState.tabCount
                 page == Page.PrivateTabs -> if (state.privateBrowsing.isLocked) null else state.privateBrowsing.tabs.size
                 page == Page.TabGroups -> state.tabGroupState.groups.size
-                else -> state.sync.syncedTabs.filterIsInstance<SyncedTabsListItem.DeviceSection>().sumOf { it.tabs.size }
+                else -> syncedCount
             }
             val selected = page == state.selectedPage
             Surface(
