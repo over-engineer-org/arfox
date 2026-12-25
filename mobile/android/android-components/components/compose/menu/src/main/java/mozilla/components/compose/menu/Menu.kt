@@ -73,7 +73,7 @@ fun Menu(
     CompositionLocalProvider(LocalLayeredMenuChrome provides layeredChrome) {
         Surface(
             modifier = if (layeredChrome) {
-                modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 12.dp, bottom = 8.dp)
+                modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
             } else {
                 modifier.padding(horizontal = ArdiaTokens.Spacing.page)
             },
