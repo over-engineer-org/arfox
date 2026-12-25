@@ -29,6 +29,7 @@ env:
   MOZILLA_CENTRAL_REV: 1d566c853d13bc359b833886e31de753c657e107
   ARFOX_STABLE_RUN: "false"
   ARFOX_APK_ARTIFACT_NAME: fenix-debug-apk
+  ARFOX_EXPECTED_ABI: arm64-v8a
 
 jobs:
   build:
@@ -47,7 +48,7 @@ jobs:
           path: fork
           persist-credentials: false
 
-      - name: Test stable release resolver
+      - name: Test stable resolver, build policy and provenance
         run: python3 -m unittest discover -s fork/tools/ci -p 'test_*.py'
 
       - name: Resolve current Firefox Android stable release
@@ -77,92 +78,13 @@ jobs:
         working-directory: mozilla-central
         run: bash "$GITHUB_WORKSPACE/fork/tools/ci/apply_stable_overlay.sh"
 
-      - name: Limit Android bootstrap to build dependencies
-        working-directory: mozilla-central
+      - name: Prepare exact source, immutable toolchains and download provenance
         run: |
-          python3 - <<'PY'
-          import os
-          from pathlib import Path
-
-          linux_common = Path("python/mozboot/mozboot/linux_common.py")
-          text = linux_common.read_text()
-          old = "\n".join([
-              "        android.ensure_android(",
-              '            "linux",',
-              "            os_arch,",
-              "            artifact_mode=artifact_mode,",
-              "            no_interactive=self.no_interactive,",
-              "            avd_manifest_path=android.AVD_MANIFEST_X86_64,",
-              "        )",
-              "",
-          ])
-          new = "\n".join([
-              "        # CI APK builds do not need emulator system images or AVDs.",
-              "        original_get_avd_manifest = android.get_avd_manifest",
-              "        android.get_avd_manifest = lambda _: None",
-              "        packages = android.get_android_packages(android.AndroidPackageList.ALL)",
-              '        packages.discard("emulator")',
-              "        try:",
-              "            android.ensure_android(",
-              '                "linux",',
-              "                os_arch,",
-              "                packages=packages,",
-              "                artifact_mode=artifact_mode,",
-              "                no_interactive=self.no_interactive,",
-              "                avd_manifest_path=android.AVD_MANIFEST_X86_64,",
-              "            )",
-              "        finally:",
-              "            android.get_avd_manifest = original_get_avd_manifest",
-              "",
-          ])
-          assert old in text, "Unexpected linux_common.py ensure_android implementation"
-          text = text.replace(old, new, 1)
-          old = "        self.install_toolchain_artifact(android.X86_64_ANDROID_AVD)\n"
-          assert old in text, "Unexpected linux_common.py AVD toolchain implementation"
-          linux_common.write_text(
-              text.replace(old, "        # CI builds do not need the emulator AVD toolchain.\n", 1)
-          )
-
-          toolchains = Path("python/mozbuild/mozbuild/toolchains.py")
-          text = toolchains.read_text()
-          old = (
-              '    params = {"level": os.environ.get("MOZ_SCM_LEVEL", "3"), '
-              '"files_changed": []}\n'
-          )
-          new = (
-              '    params = {\n'
-              '        "level": os.environ.get("MOZ_SCM_LEVEL", "3"),\n'
-              '        "files_changed": [],\n'
-              '        "repository_type": "git",\n'
-              '        "head_repository": "https://github.com/mozilla-firefox/firefox",\n'
-              '        "base_repository": "https://github.com/mozilla-firefox/firefox",\n'
-              '        "head_rev": os.environ.get("MOZILLA_CENTRAL_REV", ""),\n'
-              "    }\n"
-          )
-          assert old in text, "Unexpected toolchains.py taskgraph parameters"
-          text = text.replace(old, new, 1)
-
-          old_alias = "    aliased = {}\n"
-          new_alias = "\n".join([
-              "    for data in tasks_data.values():",
-              '        optimization = data.get("optimization") or {}',
-              '        index_search = list(optimization.get("index-search", []))',
-              "        for index in list(index_search):",
-              '            marker = ".hash."',
-              "            if marker in index:",
-              '                latest = index.split(marker, 1)[0] + ".latest"',
-              "                if latest not in index_search:",
-              "                    index_search.append(latest)",
-              "        if index_search:",
-              '            optimization["index-search"] = index_search',
-              "",
-              "    aliased = {}",
-              "",
-          ])
-          assert old_alias in text, "Unexpected toolchains.py alias section"
-          text = text.replace(old_alias, new_alias, 1)
-          toolchains.write_text(text)
-          PY
+          test "$(git -C mozilla-central rev-parse HEAD)" = "$MOZILLA_CENTRAL_REV"
+          mkdir -p "$RUNNER_TEMP/arfox-provenance"
+          echo "ARFOX_DOWNLOAD_PROVENANCE=$RUNNER_TEMP/arfox-provenance" >> "$GITHUB_ENV"
+          echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
+          python3 fork/tools/ci/patch_mozilla_build.py mozilla-central
 
       - name: Bootstrap build environment
         working-directory: mozilla-central
@@ -171,7 +93,7 @@ jobs:
       - name: Configure Android build
         working-directory: mozilla-central
         run: |
-          echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
+          test "$MOZ_ARTIFACT_REVISION" = "$MOZILLA_CENTRAL_REV"
           echo 'ac_add_options --target=aarch64' >> mozconfig
           ./mach configure --enable-bootstrap=no-update
 
@@ -195,36 +117,22 @@ jobs:
           MOZ_GRADLE_MAX_HEAP: 3g
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: |
-          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest'
+          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest'
+          ./mach gradle :components:browser-thumbnails:testDebugUnitTest --tests '*OwnedThumbnailRequestTest'
+          ./mach gradle :components:compose-browser-toolbar:testDebugUnitTest --tests '*ArfoxBottomDock*Test'
+          ./mach gradle :components:compose-menu:testDebugUnitTest --tests '*MenuTest'
 
-      - name: Generate build provenance and APK checksums
+      - name: Record configured Android tools
+        working-directory: mozilla-central
         run: |
-          python3 - <<'PY'
-          import hashlib
-          import json
-          import os
-          from pathlib import Path
+          ./mach environment --format=json --verbose --output "$RUNNER_TEMP/arfox-mach-environment.json"
 
-          root = Path("mozilla-central")
-          apks = sorted(root.glob("**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk"))
-          if not apks:
-              raise SystemExit("No debug APK produced")
-          records = []
-          for apk in apks:
-              with apk.open("rb") as stream:
-                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
-              records.append({"path": str(apk.relative_to(root)), "bytes": apk.stat().st_size, "sha256": digest})
-          manifest = {
-              "fork_commit": os.environ["GITHUB_SHA"],
-              "overlay_base": os.environ["ARFOX_OVERLAY_BASE"],
-              "upstream_commit": os.environ["MOZILLA_CENTRAL_REV"],
-              "android_version": (root / "mobile/android/version.txt").read_text().strip(),
-              "stable_tag": os.environ.get("ARFOX_STABLE_TAG"),
-              "kind": "stable-candidate" if os.environ["ARFOX_STABLE_RUN"] == "true" else "pinned-debug",
-              "files": records,
-          }
-          Path("build-provenance.json").write_text(json.dumps(manifest, indent=2) + "\\n")
-          PY
+      - name: Verify build identity and generate APK provenance
+        run: |
+          python3 fork/tools/ci/build_provenance.py \
+            --source mozilla-central --fork fork \
+            --mach-environment "$RUNNER_TEMP/arfox-mach-environment.json" \
+            --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output build-provenance.json
 
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
