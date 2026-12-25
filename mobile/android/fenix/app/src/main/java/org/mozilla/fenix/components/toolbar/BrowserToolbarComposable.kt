@@ -190,18 +190,14 @@ class BrowserToolbarComposable(
                                         if (shouldShowTabGroupsStrip) {
                                             tabGroupsStripContent()
                                         }
-                                        if (customTabSession == null) {
-                                            ArfoxBottomHost(store = toolbarStore)
-                                        } else {
-                                            BrowserToolbar(
-                                                store = toolbarStore,
-                                                cfr = toolbarCFR,
-                                                useMinimalBottomToolbarWhenEnteringText =
-                                                    settings.shouldUseMinimalBottomToolbarWhenEnteringText,
-                                                showDivider = !hasBottomStrip,
-                                            )
-                                            navigationBarContent?.invoke()
-                                        }
+                                        BrowserToolbar(
+                                            store = toolbarStore,
+                                            cfr = toolbarCFR,
+                                            useMinimalBottomToolbarWhenEnteringText =
+                                                settings.shouldUseMinimalBottomToolbarWhenEnteringText,
+                                            showDivider = !hasBottomStrip,
+                                        )
+                                        navigationBarContent?.invoke()
                                     }
                                 }
                         }

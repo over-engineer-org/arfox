@@ -7,7 +7,6 @@ package org.mozilla.fenix.search.awesomebar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -211,7 +210,7 @@ class AwesomeBarComposable(
                     },
                 )
             }
-            if (isSearchActive) {
+            if (state.shouldShowSearchSuggestions) {
                 Box(
                     modifier =
                         modifier.background(Color.Black.copy(alpha = 0.32f)).fillMaxSize().pointerInput(
@@ -234,22 +233,26 @@ class AwesomeBarComposable(
                             else -> null
                         }
 
-                    Column(
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.BottomCenter)
+                            .align(if (components.settings.shouldUseBottomToolbar) Alignment.BottomCenter else Alignment.TopCenter)
                             .awesomeBarContentWidth(showCurrentTabData)
                             .heightIn(max = 360.dp)
-                            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                            .clip(
+                                if (components.settings.shouldUseBottomToolbar) {
+                                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+                                } else {
+                                    RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                                }
+                            )
                             .background(MaterialTheme.colorScheme.surfaceContainerLow),
                     ) {
-                        SearchCardField(toolbarStore)
-                        if (state.shouldShowSearchSuggestions) {
                         AwesomeBar(
                             text = state.query,
                             currentTabData = currentTabDetailsToShow,
                             providers = state.searchSuggestionsProviders,
                             hiddenSuggestions = state.hiddenSuggestions,
-                            orientation = AwesomeBarOrientation.TOP,
+                            orientation = orientation,
                             onSuggestionClicked = { suggestion ->
                                 searchStore.dispatch(SuggestionClicked(suggestion))
                             },
@@ -273,7 +276,6 @@ class AwesomeBarComposable(
                             onScroll = { view.hideKeyboard() },
                             profiler = components.core.engine.profiler,
                         )
-                        }
                     }
                 }
             } else if (showScrimWhenNoSuggestions) {
