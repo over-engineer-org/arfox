@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -644,6 +645,24 @@ class MenuTest {
         assertTrue(secondAfter.top < firstAfter.top)
         composeTestRule.onNodeWithText("Second").performClick()
         assertEquals(listOf<MenuAction>(LayeredFirst, LayeredSecond), events.filterIsInstance<MenuEvent>())
+    }
+
+    @Test
+    fun `layered quick actions share a capsule without shrinking native clickable targets`() {
+        val events = mutableListOf<MenuAction>()
+        val header = iconsGrid().copy(items = (1..5).map {
+            item("Quick $it").copy(onClickEvent = LayeredFirst)
+        })
+        setMenu(listOf(header, row("Action")), middleware = recording(events), layeredChrome = true)
+        composeTestRule.onNodeWithTag("ARFOX_MENU_QUICK_ACTIONS", useUnmergedTree = true)
+            .assertHeightIsAtLeast(48.dp)
+        for (index in 1..5) {
+            composeTestRule.onNodeWithContentDescription("Quick $index")
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+        }
+        assertEquals(List<MenuAction>(5) { LayeredFirst }, events.filterIsInstance<MenuEvent>())
     }
 
     @Test

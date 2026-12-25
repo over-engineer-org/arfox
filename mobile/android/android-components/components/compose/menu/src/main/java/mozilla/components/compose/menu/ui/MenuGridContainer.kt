@@ -5,15 +5,18 @@
 package mozilla.components.compose.menu.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -21,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.text.Text
@@ -54,6 +59,46 @@ internal fun MenuGridContainer(
 ) {
     val displayedItems = items.displayedInGrid()
     val layered = LocalLayeredMenuChrome.current
+    if (layered && isSticky && !showTitles) {
+        BoxWithConstraints(modifier.fillMaxWidth()) {
+            // A true shared quick-actions capsule; never compress individual buttons.
+            // Customized groups with too many actions or large text keep the native grid.
+            val useCapsule = displayedItems.isNotEmpty() &&
+                maxWidth >= (displayedItems.size * 48 + 16).dp &&
+                LocalDensity.current.fontScale < 1.5f
+            if (useCapsule) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        .heightIn(min = 48.dp)
+                        .height(IntrinsicSize.Min)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                        .testTag("ARFOX_MENU_QUICK_ACTIONS")
+                        .menuGridGroupSemantics(displayedItems.size),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GridGroupContent(displayedItems, onInteraction, isSticky, showTitles, sharedCapsule = true)
+                }
+            } else {
+                StandardGridRow(displayedItems, onInteraction, Modifier, isSticky, showTitles, backgroundColor, layered = false)
+            }
+        }
+    } else {
+        StandardGridRow(displayedItems, onInteraction, modifier, isSticky, showTitles, backgroundColor, layered)
+    }
+}
+
+@Composable
+private fun StandardGridRow(
+    displayedItems: List<MenuItem>,
+    onInteraction: (MenuEvent) -> Unit,
+    modifier: Modifier,
+    isSticky: Boolean,
+    showTitles: Boolean,
+    backgroundColor: Color,
+    layered: Boolean,
+) {
     Row(
         modifier =
             modifier
@@ -72,7 +117,7 @@ internal fun MenuGridContainer(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GridGroupContent(displayedItems, onInteraction, isSticky, showTitles)
+        GridGroupContent(displayedItems, onInteraction, isSticky, showTitles, layered = layered)
     }
 }
 
@@ -101,11 +146,15 @@ private fun RowScope.GridGroupContent(
     onInteraction: (MenuEvent) -> Unit,
     isSticky: Boolean,
     showTitles: Boolean,
+    sharedCapsule: Boolean = false,
+    layered: Boolean = LocalLayeredMenuChrome.current,
 ) {
     items.forEachIndexed { index, item ->
         val icon = item.icon ?: return@forEachIndexed
         val shape =
-            if (LocalLayeredMenuChrome.current) {
+            if (sharedCapsule) {
+                RoundedCornerShape(24.dp)
+            } else if (layered) {
                 RoundedCornerShape(14.dp)
             } else if (isSticky) {
                 RectangleShape
@@ -123,7 +172,7 @@ private fun RowScope.GridGroupContent(
             icon = icon,
             state = item.state,
             onLongClickEvent = item.onLongClickEvent,
-            showContainer = !isSticky || LocalLayeredMenuChrome.current,
+            showContainer = !sharedCapsule && (!isSticky || layered),
             shape = shape,
         )
     }
