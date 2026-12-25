@@ -6,12 +6,18 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 from build_provenance import (
     apk_abis,
     parse_badging,
+    parse_manifest_sdk,
     parse_signers,
+    select_debug_apk,
+    verify_native_gecko,
+    verify_apk,
+    APK_OUTPUT_DIRECTORY,
     public_artifact_url,
     read_downloads,
 )
@@ -31,11 +37,150 @@ class BuildProvenanceTest(unittest.TestCase):
         self.assertEqual(actual["package_id"], "org.mozilla.fenix.debug")
         self.assertEqual(actual["version_name"], "162.0.2")
         self.assertEqual(actual["min_sdk"], "26")
-        self.assertEqual(parse_signers("Signer #1 certificate SHA-256 digest: " + SHA), [SHA])
+        self.assertEqual(parse_signers("Verifies\nNumber of signers: 1\nSigner #1 certificate SHA-256 digest: " + SHA), [SHA])
         with self.assertRaises(ValueError):
             parse_signers("no signer")
         with self.assertRaises(ValueError):
             parse_badging("not an APK")
+
+    def test_real_build_tools_37_min_field_and_legacy_alias(self):
+        package = "package: name='org.mozilla.fenix.debug' versionCode='1' versionName='1.0.2652'\n"
+        # Extracted from an authentic Fenix ARM64 APK using Build-Tools 37.0.0.
+        fields = "minSdkVersion:'26'\ntargetSdkVersion:'37'\n"
+        result = parse_badging(package + fields)
+        self.assertEqual((result["min_sdk"], result["target_sdk"]), ("26", "37"))
+        self.assertEqual(parse_badging(package + fields.replace("minSdkVersion", "sdkVersion")), result)
+        self.assertEqual(parse_badging(package + "sdkVersion:'26'\n" + fields), result)
+        for bad in (
+            "targetSdkVersion:'37'\n",
+            "minSdkVersion:'26'\n",
+            "minSdkVersion:'26'\nsdkVersion:'27'\ntargetSdkVersion:'37'\n",
+            "minSdkVersion:'26'\nminSdkVersion:'26'\ntargetSdkVersion:'37'\n",
+            "minSdkVersion:'26'\ntargetSdkVersion:'37'\ntargetSdkVersion:'37'\n",
+            "minSdkVersion:'26'\ntargetSdkVersion:'preview'\n",
+            "minSdkVersion:'37'\ntargetSdkVersion:'26'\n",
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                parse_badging(package + bad)
+
+    def test_actual_binary_manifest_sdk_formats_and_conflicts(self):
+        # Exact attribute layout from aapt2 37.0.0 on the prior signed ARM64 Fenix build.
+        modern = (
+            "      E: uses-sdk (line=12)\n"
+            "        A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=26\n"
+            "        A: http://schemas.android.com/apk/res/android:targetSdkVersion(0x01010270)=37\n"
+            "      E: uses-permission (line=16)\n"
+        )
+        legacy = (modern.replace("http://schemas.android.com/apk/res/android:", "android:")
+                  .replace("=26", "=(type 0x10)0x1a").replace("=37", "=(type 0x10)0x25"))
+        self.assertEqual(parse_manifest_sdk(modern), ("26", "37"))
+        self.assertEqual(parse_manifest_sdk(legacy), ("26", "37"))
+        for bad in (
+            modern.replace("targetSdkVersion(0x01010270)=37", "name(0x01010003)=37"),
+            modern.replace("minSdkVersion(0x0101020c)", "minSdkVersion(0x01010270)"),
+            modern.replace("=37", '="preview"'),
+            modern + modern,
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                parse_manifest_sdk(bad)
+
+    def test_actual_apksigner_37_single_signer_and_fail_closed(self):
+        output = ("Verifies\nVerified using v2 scheme (APK Signature Scheme v2): true\n"
+                  "Number of signers: 1\nV2 Signer: certificate SHA-256 digest: " + SHA + "\n")
+        self.assertEqual(parse_signers(output), [SHA])
+        for bad in (output.replace("Verifies", "DOES NOT VERIFY"),
+                    output.replace("Number of signers: 1", "Number of signers: 2"),
+                    output.replace(SHA, "1234"),
+                    output + "V3 Signer: certificate SHA-256 digest: " + "c" * 64):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                parse_signers(bad)
+
+    def test_exact_arm64_split_selection_never_uploads_other_splits(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            out = root / APK_OUTPUT_DIRECTORY
+            out.mkdir(parents=True)
+            (out / "fenix-armeabi-v7a-debug.apk").touch()
+            (out / "fenix-x86_64-debug.apk").touch()
+            with self.assertRaises(ValueError):
+                select_debug_apk(root, "arm64-v8a")
+            intended = out / "fenix-arm64-v8a-debug.apk"
+            intended.touch()
+            self.assertEqual(select_debug_apk(root, "arm64-v8a"), intended)
+            with self.assertRaises(ValueError):
+                select_debug_apk(root, "x86_64")
+            nested = out / "extra"
+            nested.mkdir()
+            (nested / intended.name).touch()
+            with self.assertRaises(ValueError):
+                select_debug_apk(root, "arm64-v8a")
+
+    def test_native_split_rejects_missing_gecko_or_wrong_elf(self):
+        header = b"\x7fELF\x02\x01" + b"\x00" * 12 + (183).to_bytes(2, "little")
+        with tempfile.TemporaryDirectory() as directory:
+            apk = Path(directory) / "fixture.apk"
+
+            def fixture(abi, libraries):
+                with zipfile.ZipFile(apk, "w") as archive:
+                    for name, data in libraries.items():
+                        archive.writestr(f"lib/{abi}/{name}", data)
+
+            fixture("arm64-v8a", {"libxul.so": header, "libmozglue.so": header})
+            self.assertEqual(verify_native_gecko(apk, "arm64-v8a"), ["arm64-v8a"])
+            for abi, libs in (
+                ("x86_64", {"libxul.so": header, "libmozglue.so": header}),
+                ("arm64-v8a", {"libmozglue.so": header}),
+                ("arm64-v8a", {"libxul.so": b"x" * 20, "libmozglue.so": header}),
+                ("arm64-v8a", {"libxul.so": header[:-2] + (62).to_bytes(2, "little"), "libmozglue.so": header}),
+            ):
+                with self.subTest(abi=abi, libs=libs.keys()), self.assertRaises(ValueError):
+                    fixture(abi, libs)
+                    verify_native_gecko(apk, "arm64-v8a")
+
+    def test_complete_verifier_rejects_identity_sdk_and_signature_disagreement(self):
+        badging = (
+            "package: name='org.mozilla.fenix.debug' versionCode='1' versionName='1.0.2652'\n"
+            "minSdkVersion:'26'\ntargetSdkVersion:'37'\n"
+            "application-debuggable\nnative-code: 'arm64-v8a'\n"
+        )
+        manifest = (
+            "      E: uses-sdk (line=12)\n"
+            "        A: http://schemas.android.com/apk/res/android:minSdkVersion(0x0101020c)=26\n"
+            "        A: http://schemas.android.com/apk/res/android:targetSdkVersion(0x01010270)=37\n"
+        )
+        signer = "Verifies\nNumber of signers: 1\nV2 Signer: certificate SHA-256 digest: " + SHA + "\n"
+        header = b"\x7fELF\x02\x01" + b"\x00" * 12 + (183).to_bytes(2, "little")
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            apk = root / "fenix-arm64-v8a-debug.apk"
+            with zipfile.ZipFile(apk, "w") as archive:
+                for library in ("libxul.so", "libmozglue.so"):
+                    archive.writestr(f"lib/arm64-v8a/{library}", header)
+
+            def verify(outputs, minimum="26", target="37"):
+                def tools(*args):
+                    if args[2] == "badging":
+                        return outputs[0]
+                    if args[2] == "xmltree":
+                        return outputs[1]
+                    return outputs[2]
+                with patch("build_provenance.command", side_effect=tools):
+                    return verify_apk(apk, root, root, "arm64-v8a", minimum, target)
+
+            record = verify((badging, manifest, signer))
+            self.assertEqual(record["native_abis"], ["arm64-v8a"])
+            self.assertEqual(record["signer_certificate_sha256"], [SHA])
+            for changed_badging, changed_manifest, changed_signer, error in (
+                (badging.replace("org.mozilla.fenix.debug", "invalid.package"), manifest, signer, "package identity"),
+                (badging.replace("application-debuggable\n", ""), manifest, signer, "debuggable"),
+                (badging.replace("'arm64-v8a'", "'x86_64'"), manifest, signer, "native-code"),
+                (badging, manifest.replace("=37", "=36"), signer, "SDK levels disagree"),
+                (badging, manifest, signer.replace("Verifies", "DOES NOT VERIFY"), "did not verify"),
+            ):
+                with self.subTest(error=error), self.assertRaisesRegex(ValueError, error):
+                    verify((changed_badging, changed_manifest, changed_signer))
+            with self.assertRaisesRegex(ValueError, "configured Mozilla"):
+                verify((badging, manifest, signer), target="36")
 
     def test_actual_zip_members_not_config_name_identify_native_abi(self):
         with tempfile.TemporaryDirectory() as directory:

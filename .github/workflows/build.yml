@@ -134,18 +134,20 @@ jobs:
           ./mach environment --format=json --verbose --output "$RUNNER_TEMP/arfox-mach-environment.json"
 
       - name: Verify build identity and generate APK provenance
+        id: apk_provenance
         run: |
           python3 fork/tools/ci/build_provenance.py \
             --source mozilla-central --fork fork \
             --mach-environment "$RUNNER_TEMP/arfox-mach-environment.json" \
-            --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output build-provenance.json
+            --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output build-provenance.json \
+            --github-output "$GITHUB_OUTPUT"
 
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
         with:
           name: ${{ env.ARFOX_APK_ARTIFACT_NAME }}
           path: |
-            mozilla-central/**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+            ${{ steps.apk_provenance.outputs.apk_path }}
             build-provenance.json
           if-no-files-found: error
 
