@@ -62,11 +62,11 @@ class ArfoxBottomDockCompositionTest {
         val state = DisplayState(
             pageOrigin = PageOrigin(title = null, url = "https://example.com", onClick = EditOrigin),
             pageActionsStart = listOf(action(android.R.string.ok, "site-info", SiteInfo)),
-            pageActionsEnd = listOf(action(android.R.string.yes, "reader", Reader)),
+            pageActionsEnd = listOf(action(android.R.string.copy, "reader", Reader)),
             navigationActions = listOf(
                 TabCounterAction(3, "Tabs", false, OpenTabs, LongTabs),
                 action(android.R.string.cancel, "menu", OpenMenu),
-                action(android.R.string.no, "plus", OpenNew),
+                action(android.R.string.paste, "plus", OpenNew),
             ),
         )
         compose.setContent {
@@ -74,7 +74,7 @@ class ArfoxBottomDockCompositionTest {
                 Box(Modifier.width(400.dp)) {
                     DockAwareDisplayToolbar(
                         displayState = state,
-                        spec = BrowserBottomDockSpec(android.R.string.cancel, setOf(android.R.string.no)) { null },
+                        spec = BrowserBottomDockSpec(android.R.string.cancel, setOf(android.R.string.paste)) { null },
                         onInteraction = { events.add(it) },
                         backgroundColor = MaterialTheme.colorScheme.surface,
                         outlineColor = MaterialTheme.colorScheme.outline,
@@ -112,11 +112,11 @@ class ArfoxBottomDockCompositionTest {
         val state = DisplayState(
             pageOrigin = PageOrigin(title = null, url = "https://example.com", onClick = EditOrigin),
             pageActionsStart = listOf(action(android.R.string.ok, "site-info", SiteInfo)),
-            pageActionsEnd = listOf(action(android.R.string.yes, "reader", Reader)),
+            pageActionsEnd = listOf(action(android.R.string.copy, "reader", Reader)),
             navigationActions = listOf(
                 TabCounterAction(3, "Tabs", false, OpenTabs, LongTabs),
                 action(android.R.string.cancel, "menu", OpenMenu),
-                action(android.R.string.no, "plus", OpenNew),
+                action(android.R.string.paste, "plus", OpenNew),
                 action(android.R.string.untitled, "extra", Reader),
             ),
         )
@@ -126,7 +126,7 @@ class ArfoxBottomDockCompositionTest {
                 Box(Modifier.width(400.dp)) {
                     DockAwareDisplayToolbar(
                         displayState = state,
-                        spec = BrowserBottomDockSpec(android.R.string.cancel, setOf(android.R.string.no)) { null },
+                        spec = BrowserBottomDockSpec(android.R.string.cancel, setOf(android.R.string.paste)) { null },
                         onInteraction = { seen.add(it) },
                         backgroundColor = MaterialTheme.colorScheme.surface,
                         outlineColor = MaterialTheme.colorScheme.outline,
