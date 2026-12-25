@@ -48,7 +48,7 @@ object ArdiaColors {
     val brandOrange = Color(0xFFFA3D1D)
     val brandMagenta = Color(0xFFFD02F5)
     val textPrimaryLight = Color(0xFF0F182C)
-    val textSecondaryLight = Color(0xFF6E6E73)
+    val textSecondaryLight = Color(0xFF525764)
     val textPrimaryDark = Color(0xFFF5F5F7)
     val textSecondaryDark = Color(0xFFA1A1A6)
     val backgroundLight = Color(0xFFFFFFFF)
@@ -75,7 +75,7 @@ object ArdiaColors {
     val surfaceDimDark = Color(0xFF121214)
     val outlineDark = Color(0xFF545458)
     val outlineVariantDark = Color(0xFF3A3A3C)
-    val errorLight = Color(0xFFFF3B30)
+    val errorLight = Color(0xFFB3261E)
     val errorDark = Color(0xFFFF453A)
     val errorContainerLight = Color(0xFFFFE5E3)
     val onErrorContainerLight = Color(0xFF410002)
@@ -143,14 +143,14 @@ object ArdiaTokens {
     }
 }
 
-/** Ardia panel surface: white in light themes, #2A2A2A in dark/OLED/private themes. */
+/** Elevated chrome surface. Retain distinct OLED and private palettes instead of forcing neutral dark. */
 @Composable
 @ReadOnlyComposable
 fun ardiaPanelColor(): Color =
     if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        ArdiaColors.panelDark
+        MaterialTheme.colorScheme.surfaceContainerHigh
     } else {
-        ArdiaColors.panelLight
+        MaterialTheme.colorScheme.surface
     }
 
 /** Hairline border for Ardia panels, tuned per light/dark theme. */
@@ -163,25 +163,15 @@ fun ardiaPanelBorderColor(): Color =
         ArdiaColors.panelBorderLight
     }
 
-/** Ardia toast surface, translucent white in light themes and translucent charcoal in dark themes. */
+/** Opaque elevated toast keeps text contrast independent of the underlying page. */
 @Composable
 @ReadOnlyComposable
-fun ardiaToastColor(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        ArdiaColors.toastDark
-    } else {
-        ArdiaColors.toastLight
-    }
+fun ardiaToastColor(): Color = ardiaPanelColor()
 
 /** Text/icon color paired with [ardiaToastColor]. */
 @Composable
 @ReadOnlyComposable
-fun ardiaToastContentColor(): Color =
-    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) {
-        ArdiaColors.textPrimaryDark
-    } else {
-        ArdiaColors.textPrimaryLight
-    }
+fun ardiaToastContentColor(): Color = MaterialTheme.colorScheme.onSurface
 
 /** Returns the Ardia light Material color scheme. */
 fun ardiaLightColorScheme(): ColorScheme =
@@ -191,12 +181,12 @@ fun ardiaLightColorScheme(): ColorScheme =
         primaryContainer = ArdiaColors.brandLavender,
         onPrimaryContainer = ArdiaColors.primaryActionLight,
         inversePrimary = ArdiaColors.outlineLight,
-        secondary = ArdiaColors.brandSteel,
-        onSecondary = ArdiaColors.primaryActionLight,
+        secondary = Color(0xFF365D95),
+        onSecondary = Color.White,
         secondaryContainer = Color(0xFFE1E9F7),
         onSecondaryContainer = ArdiaColors.primaryActionLight,
-        tertiary = ArdiaColors.accentLight,
-        onTertiary = ArdiaColors.primaryActionLight,
+        tertiary = Color(0xFF3B578B),
+        onTertiary = Color.White,
         tertiaryContainer = ArdiaColors.brandLavender,
         onTertiaryContainer = ArdiaColors.primaryActionLight,
         background = ArdiaColors.backgroundLight,
@@ -232,12 +222,12 @@ fun ardiaDarkColorScheme(): ColorScheme =
         primaryContainer = Color(0xFF33314A),
         onPrimaryContainer = ArdiaColors.brandLavender,
         inversePrimary = ArdiaColors.accentLight,
-        secondary = ArdiaColors.brandSteel,
-        onSecondary = ArdiaColors.primaryActionDark,
+        secondary = Color(0xFFA9C7F6),
+        onSecondary = Color(0xFF12233B),
         secondaryContainer = Color(0xFF24384D),
         onSecondaryContainer = Color(0xFFE1E9F7),
-        tertiary = ArdiaColors.tertiaryDark,
-        onTertiary = Color(0xFFFFFFFF),
+        tertiary = Color(0xFFBCCAF7),
+        onTertiary = Color(0xFF172440),
         tertiaryContainer = Color(0xFF1F3557),
         onTertiaryContainer = ArdiaColors.brandLavender,
         background = ArdiaColors.backgroundDark,
@@ -288,12 +278,12 @@ fun ardiaPrivateColorScheme(): ColorScheme =
         primaryContainer = ArdiaColors.privateContainerHigh,
         onPrimaryContainer = ArdiaColors.brandLavender,
         inversePrimary = ArdiaColors.accentLight,
-        secondary = ArdiaColors.brandSteel,
-        onSecondary = ArdiaColors.primaryActionDark,
+        secondary = Color(0xFFD2BCFF),
+        onSecondary = Color(0xFF2B184D),
         secondaryContainer = ArdiaColors.privateContainerHighest,
         onSecondaryContainer = ArdiaColors.privateOnSurface,
-        tertiary = ArdiaColors.tertiaryDark,
-        onTertiary = Color(0xFFFFFFFF),
+        tertiary = Color(0xFFE6BFE5),
+        onTertiary = Color(0xFF381D38),
         tertiaryContainer = ArdiaColors.privateContainer,
         onTertiaryContainer = ArdiaColors.brandLavender,
         background = ArdiaColors.privateBackground,
