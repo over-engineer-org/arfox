@@ -15,6 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import mozilla.components.compose.base.button.IconButton
 import mozilla.components.compose.base.modifier.thenConditional
@@ -49,6 +52,7 @@ import org.mozilla.fenix.wallpapers.WallpaperTheme
  * @param showButtons Whether to show the stories and private browsing buttons.
  * @param browsingModeChanged Callback for when the browsing mode is toggled.
  * @param onStoriesTapped Callback for when the stories button is tapped.
+ * @param onCustomizeHomepage Opens the native customization screen in normal browsing.
  */
 @Composable
 fun HomepageHeader(
@@ -57,6 +61,7 @@ fun HomepageHeader(
     showButtons: Boolean,
     browsingModeChanged: (BrowsingMode) -> Unit,
     onStoriesTapped: () -> Unit,
+    onCustomizeHomepage: (() -> Unit)? = null,
 ) {
     // In normal mode the wordmark and private-browsing button follow the wallpaper text color; in
     // private mode there is no wallpaper, so the wordmark is untinted and the button uses its
@@ -80,7 +85,7 @@ fun HomepageHeader(
                 .wrapContentHeight()
                 .padding(top = FirefoxTheme.layout.space.static100)
                 .thenConditional(Modifier.padding(bottom = FirefoxTheme.layout.space.static500)) {
-                    !browsingMode.isPrivate
+                    !browsingMode.isPrivate && onCustomizeHomepage == null
                 }
                 .padding(horizontal = FirefoxTheme.layout.space.static100),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -105,7 +110,19 @@ fun HomepageHeader(
         }
 
         if (!browsingMode.isPrivate) {
-            WordmarkAndLogo(wordmarkTextColor = wordmarkTextColor)
+            WordmarkAndLogo(
+                wordmarkTextColor = wordmarkTextColor,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            if (showButtons && onCustomizeHomepage != null) {
+                TextButton(onClick = onCustomizeHomepage) {
+                    Text(
+                        text = stringResource(R.string.browser_menu_customize_homepage),
+                        color = WallpaperTheme.onWallpaper,
+                        style = FirefoxTheme.typography.body2,
+                    )
+                }
+            }
         }
     }
 }

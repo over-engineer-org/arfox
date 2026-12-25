@@ -1045,6 +1045,9 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
                 },
                 middleSearchPinState = middleSearchPinState,
                 contentFadeLength = HOMEPAGE_EDGE_FADE_LENGTH.takeIf { fadeContentEdges },
+                onCustomizeHomepage = {
+                    findNavController().navigate(NavGraphDirections.actionGlobalHomeSettingsFragment())
+                },
             )
 
             if (microsurveyVisible) {

@@ -137,6 +137,7 @@ private const val POPULAR_SITES_TO_SHOW = 8
  * @param onCollectionsMigrationCardAction Invoked with the [CollectionsMigrationCardAction] to dispatch.
  * @param onTopSitesItemBound Invoked during the composition of a top site item.
  * @param modifier [Modifier] to be applied to the layout.
+ * @param onCustomizeHomepage Opens the existing homepage customization screen when supplied.
  * @param contentFadeLength Distance over which the scrollable content fades out at its top and bottom edges, or null
  *   for no fade. Once the middle search bar is pinned, the top fade starts below it.
  */
@@ -150,6 +151,7 @@ internal fun Homepage(
     onTopSitesItemBound: () -> Unit,
     modifier: Modifier = Modifier,
     contentFadeLength: Dp? = null,
+    onCustomizeHomepage: (() -> Unit)? = null,
 ) {
     val browsingModeChanged = interactor::onPrivateModeButtonClicked
     var shortcutsDialogState by remember { mutableStateOf<DialogState>(DialogState.Closed) }
@@ -205,6 +207,7 @@ internal fun Homepage(
                 showButtons = state.headerState.showButtons,
                 browsingModeChanged = browsingModeChanged,
                 onStoriesTapped = { interactor.onDiscoverMoreClicked() },
+                onCustomizeHomepage = onCustomizeHomepage,
             )
 
             if (state.firstFrameDrawn) {
