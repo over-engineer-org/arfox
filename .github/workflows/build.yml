@@ -2,7 +2,7 @@ name: Build Fenix
 
 on:
   push:
-    branches: [main]
+    branches: [main, Codex]
   pull_request:
   workflow_dispatch:
 
