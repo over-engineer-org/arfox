@@ -11,7 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
@@ -32,7 +34,7 @@ import org.mozilla.fenix.R
 import org.mozilla.fenix.theme.FirefoxTheme
 
 private val searchBarShape: Shape
-    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.panel)
+    @Composable get() = RoundedCornerShape(ArdiaTokens.Corners.field)
 private val IconBoxSize = 40.dp
 
 /**
@@ -49,11 +51,12 @@ internal fun SearchBar(
     Row(
         modifier =
             modifier
-                .width(FirefoxTheme.layout.size.containerMaxWidth)
+                .widthIn(max = FirefoxTheme.layout.size.containerMaxWidth)
+                .fillMaxWidth()
                 .clip(shape = searchBarShape)
-                .background(color = MaterialTheme.colorScheme.surfaceVariant)
+                .background(color = MaterialTheme.colorScheme.surfaceContainerHigh)
                 .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = searchBarShape)
-                .clickable { onClick() }
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(all = FirefoxTheme.layout.space.static50),
         verticalAlignment = Alignment.CenterVertically,
     ) {
