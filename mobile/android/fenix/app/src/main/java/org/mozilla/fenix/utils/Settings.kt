@@ -1647,13 +1647,12 @@ class Settings(
             )
         }
 
-    var shouldUseBottomToolbar: Boolean
-        get() = true
-        set(_) {
-            preferences.edit {
-                putBoolean(appContext.getPreferenceKey(R.string.pref_key_toolbar_bottom), true)
-            }
-        }
+    var shouldUseBottomToolbar by
+        booleanPreference(
+            key = appContext.getPreferenceKey(R.string.pref_key_toolbar_bottom),
+            default = { true },
+            persistDefaultIfNotExists = true,
+        )
 
     var shouldUseExpandedToolbar by
         booleanPreference(
@@ -1663,7 +1662,7 @@ class Settings(
         )
 
     val toolbarPosition: ToolbarPosition
-        get() = ToolbarPosition.BOTTOM
+        get() = if (shouldUseBottomToolbar) ToolbarPosition.BOTTOM else ToolbarPosition.TOP
 
     var shouldUseBottomTabStrip by
         booleanPreference(
