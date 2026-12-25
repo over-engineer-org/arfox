@@ -5,14 +5,35 @@ on:
     branches: [main, Codex]
   pull_request:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Rebase a candidate onto Mozilla Android stable (default), or rebuild the reviewed overlay pin
+        type: choice
+        options: [stable, pinned]
+        default: stable
+      expected_version:
+        description: Optional exact version guard for stable-mode dispatch
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fenix-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 
 env:
-  # mozilla-central git-mirror revision matching the imported mobile/android snapshot.
+  # Must match the imported full mobile/android snapshot, not a moving branch tip.
+  ARFOX_OVERLAY_BASE: 1d566c853d13bc359b833886e31de753c657e107
   MOZILLA_CENTRAL_REV: 1d566c853d13bc359b833886e31de753c657e107
+  ARFOX_STABLE_RUN: "false"
+  ARFOX_APK_ARTIFACT_NAME: fenix-debug-apk
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Free disk space
         run: |
@@ -21,26 +42,46 @@ jobs:
           df -h /
 
       - name: Checkout fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 reviewed revision
         with:
           path: fork
+          persist-credentials: false
+
+      - name: Test stable release resolver
+        run: python3 -m unittest discover -s fork/tools/ci -p 'test_*.py'
+
+      - name: Resolve current Firefox Android stable release
+        if: github.event_name == 'workflow_dispatch' && inputs.mode != 'pinned'
+        env:
+          EXPECTED_STABLE_VERSION: ${{ inputs.expected_version }}
+        run: |
+          python3 fork/tools/ci/stable_release.py --expected-version "$EXPECTED_STABLE_VERSION" --github-env "$GITHUB_ENV"
+          echo 'ARFOX_STABLE_RUN=true' >> "$GITHUB_ENV"
 
       - name: Clone mozilla-central
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 reviewed revision
         with:
           repository: mozilla-firefox/firefox
-          ref: ${{ env.MOZILLA_CENTRAL_REV }}
+          ref: ${{ env.ARFOX_OVERLAY_BASE }}
           path: mozilla-central
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Overlay fork mobile/android
         run: |
+          test "$(git -C mozilla-central rev-parse HEAD)" = "$ARFOX_OVERLAY_BASE"
           rsync -a --delete fork/mobile/android/ mozilla-central/mobile/android/
+
+      - name: Rebase only Arfox's Android delta onto stable
+        if: env.ARFOX_STABLE_RUN == 'true'
+        working-directory: mozilla-central
+        run: bash "$GITHUB_WORKSPACE/fork/tools/ci/apply_stable_overlay.sh"
 
       - name: Limit Android bootstrap to build dependencies
         working-directory: mozilla-central
         run: |
           python3 - <<'PY'
+          import os
           from pathlib import Path
 
           linux_common = Path("python/mozboot/mozboot/linux_common.py")
@@ -148,9 +189,56 @@ jobs:
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: ./mach gradle fenix:assembleDebug
 
+      - name: Run focused Arfox JVM regression tests
+        working-directory: mozilla-central
+        env:
+          MOZ_GRADLE_MAX_HEAP: 3g
+          GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
+        run: |
+          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest'
+
+      - name: Generate build provenance and APK checksums
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("mozilla-central")
+          apks = sorted(root.glob("**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk"))
+          if not apks:
+              raise SystemExit("No debug APK produced")
+          records = []
+          for apk in apks:
+              with apk.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              records.append({"path": str(apk.relative_to(root)), "bytes": apk.stat().st_size, "sha256": digest})
+          manifest = {
+              "fork_commit": os.environ["GITHUB_SHA"],
+              "overlay_base": os.environ["ARFOX_OVERLAY_BASE"],
+              "upstream_commit": os.environ["MOZILLA_CENTRAL_REV"],
+              "android_version": (root / "mobile/android/version.txt").read_text().strip(),
+              "stable_tag": os.environ.get("ARFOX_STABLE_TAG"),
+              "kind": "stable-candidate" if os.environ["ARFOX_STABLE_RUN"] == "true" else "pinned-debug",
+              "files": records,
+          }
+          Path("build-provenance.json").write_text(json.dumps(manifest, indent=2) + "\\n")
+          PY
+
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
         with:
-          name: fenix-debug-apk
-          path: mozilla-central/**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          name: ${{ env.ARFOX_APK_ARTIFACT_NAME }}
+          path: |
+            mozilla-central/**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+            build-provenance.json
+          if-no-files-found: error
+
+      - name: Upload reviewed stable overlay candidate
+        if: env.ARFOX_STABLE_RUN == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
+        with:
+          name: arfox-stable-overlay-patch
+          path: arfox-overlay-on-stable.patch
           if-no-files-found: error
