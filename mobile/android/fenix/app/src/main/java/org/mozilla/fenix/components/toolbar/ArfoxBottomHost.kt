@@ -179,6 +179,7 @@ private fun dispatchInteraction(store: BrowserToolbarStore, interaction: Browser
 }
 
 private fun openNewSearch(store: BrowserToolbarStore, tab: Action.TabCounterAction?) {
-    val source = (tab?.onClick as? TabCounterClicked)?.source ?: BrowserToolbarEvent.Source.Unknown
-    store.dispatch(AddNewTab(source))
+    val source = (tab?.onClick as? TabCounterInteractions.TabCounterClicked)?.source
+        ?: BrowserToolbarEvent.Source.Unknown
+    store.dispatch(TabCounterInteractions.AddNewTab(source))
 }
