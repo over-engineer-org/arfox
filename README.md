@@ -16,10 +16,10 @@ Ardia-inspired browser built on a Firefox for Android (Fenix/Gecko) fork, keepin
 
 ## Build
 
-No local builds. GitHub Actions builds only (`.github/workflows/build.yml`).
+**GitHub Actions only.** Pushes build the reviewed snapshot pin; manual Build Fenix dispatch on Codex builds a verified current stable Firefox Android candidate, refusing conflicts or version mismatch. See [MAINTENANCE.md](MAINTENANCE.md) for the repeatable workflow, APK provenance, source upgrade and device verification checklist.
 
 The workflow:
 1. checks out this repo
 2. clones `mozilla-firefox/firefox` (mozilla-central git mirror)
-3. overlays `mobile/android/` from this repo
-4. bootstraps and builds `./mach gradle fenix:assembleDebug`
+3. overlays `mobile/android/` on its exact source base; stable dispatch then applies only the reviewed fork delta to the verified stable tag
+4. bootstraps, builds `./mach gradle fenix:assembleDebug`, runs focused JVM checks and emits APK provenance

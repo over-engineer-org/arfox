@@ -32,3 +32,17 @@ Before distribution:
 - Check a compact phone, a short landscape window, an expanded window and an RTL locale at large font scale. Rotate with a selected tab and with multi-select active.
 - In normal and locked/private modes, inspect the actual origin and site controls, edit/commit an address with the IME, use a long-press action and switch toolbar position. Check that private home shows no history, bookmarks or remotely synced content.
 - Exercise add-on menus, reader mode, downloads, protected sites, accessibility services, and Firefox Account sign-in/sign-out on a test account; no authenticated account or device was used to certify these paths.
+
+
+## Second visual and interaction pass
+
+The reference review included the public [Android store screenshot set](https://github.com/ardia-browser/ardia/tree/810118798c4bc8411586fb724e2799843030d8e2/apps/android/store/screenshots/phone) (start, site settings, remote tabs, card deck, and theme choices). The Android interface is phone-first, not the desktop sidebar shrunk down: a sparse central start mark, direct personalization, restrained sheets/settings, readable page previews, and a coherent appearance selection. Arfox retains the visual distinction between light, dark, true OLED, and private while keeping Firefox architecture.
+
+- Start: center the existing Arfox mark and expose the native customization destination while keeping the normal mode toggle, Story controls and all enabled sections. The library stacks or uses width-adaptive tiles; private home never renders it.
+- Browser chrome: consistent rounded elevation for native editing, display and middle search fields. One real editor; existing toolbar actions and origin/site information remain visible.
+- Deck: labeled compact destinations as well as the expanded navigation rail (fallback to full-width navigation at large font scale), 48dp close/selection target, larger favicon and fallback page title, bordered thumbnail with actual native preview. The locked private count is not exposed through either tab selector. No custom picture cache.
+- Settings: the current theme is previewed with original vector silhouettes; all original functional theme choices are intact. Native settings keys and menu actions were not reordered or removed.
+- Theme: private and OLED chrome uses distinct elevated surfaces rather than generic charcoal. Text and controls in the test's semantic palette pairs now exceed 4.5:1 contrast. Test arbitrary wallpaper, XML settings and real device state separately.
+- Performance: code inspection identified the original grid passing whole-pane width into each thumbnail load. The revised request uses only the column's actual available width and aspect ratio, conservatively rounded up; the native loader/storage remain. For a 1080px viewport with two columns, 36px side padding and 24px gap, the calculation requests 638px longest dimension rather than a roughly full-width request; this is geometry, not measured memory or speed. Cancel a disposed thumbnail coroutine so an obsolete request cannot write back after a resize. Cache synced-tab aggregate by input list.
+
+The candidate includes deterministic sizing and contrast checks and existing workspace interaction tests. Review manually against real handset/tablet screenshots with TalkBack and native Firefox test-account Sync; source-based design research and syntax checks are not runtime visual approval. See [MAINTENANCE.md](../MAINTENANCE.md) for stable CI, acceptance and performance protocols.
