@@ -219,6 +219,7 @@ jobs:
           run_focused_jvm ./mach gradle :components:browser-engine-gecko:testDebugUnitTest --tests '*GeckoEngineViewTest'
           run_focused_jvm ./mach gradle :components:feature-toolbar:testDebugUnitTest --tests 'mozilla.components.feature.toolbar.ToolbarBehaviorControllerTest'
           run_focused_jvm ./mach gradle :components:ui-widgets:testDebugUnitTest --tests 'mozilla.components.ui.widgets.behavior.ViewYTranslationStrategyTest'
+          run_focused_jvm ./mach gradle :components:compose-base:testDebugUnitTest --tests 'mozilla.components.compose.base.progressbar.ArfoxAnimatedProgressBarCacheTest'
           if [ "$test_status" -ne 0 ]; then
             echo "One or more focused JVM tasks failed; canonical APK upload is blocked."
           fi

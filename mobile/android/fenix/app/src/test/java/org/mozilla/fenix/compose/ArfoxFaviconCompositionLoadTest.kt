@@ -21,7 +21,9 @@ import mozilla.components.browser.icons.Icon
 import mozilla.components.browser.icons.IconRequest
 import mozilla.components.browser.icons.compose.IconLoaderState
 import mozilla.components.browser.icons.generator.IconGenerator
-import mozilla.components.support.test.mock
+import mozilla.components.concept.fetch.Client
+import mozilla.components.concept.fetch.Request
+import mozilla.components.concept.fetch.Response
 import mozilla.components.support.test.robolectric.testContext
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -133,7 +135,10 @@ class ArfoxFaviconCompositionLoadTest {
         requests: MutableList<IconRequest>,
     ): BrowserIcons = BrowserIcons(
         context = testContext,
-        httpClient = mock(),
+        httpClient = object : Client() {
+            override fun fetch(request: Request): Response =
+                throw AssertionError("Favicon composition fixture must not fetch from the network")
+        },
         // Keep every request a deterministic cache miss without network, disk or shared writes.
         preparers = emptyList(),
         loaders = emptyList(),

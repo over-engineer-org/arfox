@@ -19,6 +19,7 @@ TASKS = [
     ":components:browser-engine-gecko:testDebugUnitTest",
     ":components:feature-toolbar:testDebugUnitTest",
     ":components:ui-widgets:testDebugUnitTest",
+    ":components:compose-base:testDebugUnitTest",
 ]
 MACH_FIXTURE = """#!/usr/bin/env python3
 import json
@@ -149,11 +150,18 @@ class FocusedJvmGateTests(unittest.TestCase):
             ):
                 self.assertEqual(1, commands[0][3::2].count(selector))
             self.assertEqual(
-                ["gradle", TASKS[-2], "--tests", "mozilla.components.feature.toolbar.ToolbarBehaviorControllerTest"],
+                ["gradle", TASKS[-3], "--tests", "mozilla.components.feature.toolbar.ToolbarBehaviorControllerTest"],
+                commands[-3],
+            )
+            self.assertEqual(
+                ["gradle", TASKS[-2], "--tests", "mozilla.components.ui.widgets.behavior.ViewYTranslationStrategyTest"],
                 commands[-2],
             )
             self.assertEqual(
-                ["gradle", TASKS[-1], "--tests", "mozilla.components.ui.widgets.behavior.ViewYTranslationStrategyTest"],
+                [
+                    "gradle", TASKS[-1], "--tests",
+                    "mozilla.components.compose.base.progressbar.ArfoxAnimatedProgressBarCacheTest",
+                ],
                 commands[-1],
             )
             return result
@@ -190,9 +198,15 @@ class FocusedJvmGateTests(unittest.TestCase):
             self.assertIn(f"{task} failed (exit {status})", result.stdout)
 
     def test_feature_toolbar_failure_does_not_skip_ui_widgets_or_make_gate_green(self):
-        result = self.run_gate({TASKS[-2]: 23})
+        result = self.run_gate({TASKS[-3]: 23})
         self.assertNotEqual(0, result.returncode)
-        self.assertIn(f"{TASKS[-2]} failed (exit 23)", result.stdout)
+        self.assertIn(f"{TASKS[-3]} failed (exit 23)", result.stdout)
+        self.assertIn("canonical APK upload is blocked", result.stdout)
+
+    def test_ui_widgets_failure_does_not_skip_compose_base_or_make_gate_green(self):
+        result = self.run_gate({TASKS[-2]: 7})
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(f"{TASKS[-2]} failed (exit 7)", result.stdout)
         self.assertIn("canonical APK upload is blocked", result.stdout)
 
     def test_last_failure_blocks_canonical_gate(self):

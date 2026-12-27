@@ -15,9 +15,9 @@ import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -104,7 +105,7 @@ fun AnimatedProgressBar(
 
     val backgroundColor = MaterialTheme.colorScheme.surface
     val trackBrush =
-        remember(trackColor) {
+        remember(trackColor, backgroundColor) {
             SolidColor(trackColor ?: backgroundColor.lighten(LIGHTEN_TRACK_COLOR_FACTOR))
         }
 
@@ -136,8 +137,9 @@ fun AnimatedProgressBar(
                 ),
         )
 
+    val gradientOffset = offset
     val brush: ShaderBrush =
-        remember(offset) {
+        remember(colors, gradientOffset) {
             object : ShaderBrush() {
                 override fun createShader(size: Size): Shader {
                     val step = 1f / colors.size
@@ -145,7 +147,7 @@ fun AnimatedProgressBar(
 
                     val originalSpots = List(colors.size) { start + (step * it) }
                     val transformedSpots = originalSpots.map { spot ->
-                        val shiftedSpot = (spot + offset)
+                        val shiftedSpot = (spot + gradientOffset)
                         if (shiftedSpot > 1f) shiftedSpot - 1f else shiftedSpot
                     }
 
@@ -162,7 +164,7 @@ fun AnimatedProgressBar(
             }
         }
 
-    Canvas(
+    Spacer(
         modifier.fillMaxWidth().semantics {
             progressBarRangeInfo =
                 ProgressBarRangeInfo(
@@ -170,57 +172,60 @@ fun AnimatedProgressBar(
                     range = 0f..100f,
                     steps = 100,
                 )
-        }
-    ) {
-        val width = this.size.width
-        val height = this.size.height
+        }.drawWithCache {
+            val drawSize = size
+            val centerY = drawSize.height / 2f
+            val strokeWidthPx = strokeWidth.toPx()
+            val glowRadiusPx = glowRadius?.toPx()
 
-        val paint =
-            Paint().apply {
-                this.isAntiAlias = true
-                this.style = PaintingStyle.Stroke
-                this.strokeWidth = strokeWidth.toPx()
-                this.strokeCap = strokeCap
-                this.shader = brush.createShader(size)
-            }
-
-        glowRadius?.let { radius ->
-            paint.nativePaint.apply {
-                setShadowLayer(radius.toPx(), 0f, 0f, backgroundColor.toArgb())
-            }
-        }
-
-        if (animatedProgress > 0 && animatedProgress < MAX_PERCENTAGE) {
-            trackBrush.let { tBrush ->
-                drawLine(
-                    brush = tBrush,
-                    start = Offset(0f, height / 2f),
-                    end = Offset(width, height / 2f),
-                    cap = strokeCap,
-                    strokeWidth = strokeWidth.toPx(),
-                )
-            }
-            val progressWidth = width * animatedProgress / MAX_PERCENTAGE
-            drawIntoCanvas { canvas ->
-                val startOffset: Offset
-                val endOffset: Offset
-
-                if (layoutDirection == LayoutDirection.Ltr) {
-                    startOffset = Offset(0f, height / 2f)
-                    endOffset = Offset(progressWidth, height / 2f)
-                } else {
-                    startOffset = Offset(width, height / 2f)
-                    endOffset = Offset(width - progressWidth, height / 2f)
+            // Shader construction sorts color stops and allocates native graphics objects.
+            // Reuse the paint while only progress changes, and don't create it for a hidden bar.
+            val paint by lazy(LazyThreadSafetyMode.NONE) {
+                Paint().apply {
+                    isAntiAlias = true
+                    style = PaintingStyle.Stroke
+                    this.strokeWidth = strokeWidthPx
+                    this.strokeCap = strokeCap
+                    shader = brush.createShader(drawSize)
+                    glowRadiusPx?.let { radius ->
+                        nativePaint.setShadowLayer(radius, 0f, 0f, backgroundColor.toArgb())
+                    }
                 }
-
-                canvas.drawLine(
-                    p1 = startOffset,
-                    p2 = endOffset,
-                    paint = paint,
-                )
             }
-        }
-    }
+
+            onDrawBehind {
+                val currentProgress = animatedProgress
+                if (currentProgress > 0 && currentProgress < MAX_PERCENTAGE) {
+                    drawLine(
+                        brush = trackBrush,
+                        start = Offset(0f, centerY),
+                        end = Offset(drawSize.width, centerY),
+                        cap = strokeCap,
+                        strokeWidth = strokeWidthPx,
+                    )
+                    val progressWidth = drawSize.width * currentProgress / MAX_PERCENTAGE
+                    drawIntoCanvas { canvas ->
+                        val startOffset: Offset
+                        val endOffset: Offset
+
+                        if (layoutDirection == LayoutDirection.Ltr) {
+                            startOffset = Offset(0f, centerY)
+                            endOffset = Offset(progressWidth, centerY)
+                        } else {
+                            startOffset = Offset(drawSize.width, centerY)
+                            endOffset = Offset(drawSize.width - progressWidth, centerY)
+                        }
+
+                        canvas.drawLine(
+                            p1 = startOffset,
+                            p2 = endOffset,
+                            paint = paint,
+                        )
+                    }
+                }
+            }
+        },
+    )
 }
 
 private fun View.announceProgressForAccessibility(progress: Int) {
