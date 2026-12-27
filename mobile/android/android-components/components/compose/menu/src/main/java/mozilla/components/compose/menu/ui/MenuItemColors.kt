@@ -4,11 +4,15 @@
 
 package mozilla.components.compose.menu.ui
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import mozilla.components.compose.base.theme.information
+import mozilla.components.compose.base.theme.onSuccessContainer
+import mozilla.components.compose.base.theme.onWarningContainer
 import mozilla.components.compose.base.theme.success
 import mozilla.components.compose.base.theme.warning
 import mozilla.components.compose.menu.ui.MenuItemState.ACTIVE
@@ -28,9 +32,20 @@ internal val MenuItemState.contentColor: Color
             DEFAULT -> MaterialTheme.colorScheme.onSurface
             ACTIVE -> MaterialTheme.colorScheme.tertiary
             DISABLED -> MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_ALPHA)
-            WARNING -> MaterialTheme.colorScheme.error
-            CAUTION -> MaterialTheme.colorScheme.warning
-            SUCCESS -> MaterialTheme.colorScheme.success
+            // Vivid status fills are not necessarily readable text/icon colors. For example,
+            // ARFOX's light green and yellow fail text contrast on elevated menu surfaces.
+            WARNING -> MaterialTheme.colorScheme.readableMenuStatus(
+                MaterialTheme.colorScheme.error,
+                MaterialTheme.colorScheme.onErrorContainer,
+            )
+            CAUTION -> MaterialTheme.colorScheme.readableMenuStatus(
+                MaterialTheme.colorScheme.warning,
+                MaterialTheme.colorScheme.onWarningContainer,
+            )
+            SUCCESS -> MaterialTheme.colorScheme.readableMenuStatus(
+                MaterialTheme.colorScheme.success,
+                MaterialTheme.colorScheme.onSuccessContainer,
+            )
         }
 
 /**
@@ -76,3 +91,25 @@ internal val MenuItemState.iconContainerColor: Color
             ACTIVE -> MaterialTheme.colorScheme.surfaceBright
             else -> Color.Transparent
         }
+
+/** Preserve the vivid status where readable; otherwise use its existing tonal foreground. */
+internal fun readableMenuStatusColor(
+    preferred: Color,
+    tonalForeground: Color,
+    normalForeground: Color,
+    backgrounds: List<Color>,
+): Color = listOf(preferred, tonalForeground, normalForeground).firstOrNull { foreground ->
+    foreground.alpha == 1f && backgrounds.all { background ->
+        val first = foreground.luminance()
+        val second = background.luminance()
+        (maxOf(first, second) + 0.05f) / (minOf(first, second) + 0.05f) >= 4.5f
+    }
+} ?: normalForeground
+
+private fun ColorScheme.readableMenuStatus(preferred: Color, tonalForeground: Color): Color =
+    readableMenuStatusColor(
+        preferred,
+        tonalForeground,
+        onSurface,
+        listOf(surface, surfaceBright, surfaceContainerHigh, surfaceVariant, secondaryContainer),
+    )

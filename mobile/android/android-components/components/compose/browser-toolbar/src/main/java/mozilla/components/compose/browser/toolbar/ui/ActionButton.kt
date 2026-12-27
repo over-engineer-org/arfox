@@ -7,6 +7,7 @@ package mozilla.components.compose.browser.toolbar.ui
 import android.graphics.drawable.Drawable
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -15,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -26,6 +28,7 @@ import mozilla.components.compose.base.button.LongPressIconButton
 import mozilla.components.compose.base.menu.CustomPlacementPopup
 import mozilla.components.compose.base.menu.CustomPlacementPopupVerticalContent
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.browser.toolbar.LocalArfoxDockTouchTargets
 import mozilla.components.compose.browser.toolbar.concept.Action.ActionButton.State
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -102,6 +105,11 @@ internal fun ActionButton(
         }
     }
 
+    // Apply the exact 48dp constraint to the native clickable parent, not the icon or
+    // the separate minimumInteractiveComponentSize layout reservation.
+    val targetModifier = if (LocalArfoxDockTouchTargets.current) Modifier.size(48.dp) else Modifier
+    val taggedTarget = if (testTag == null) targetModifier else targetModifier.testTag(testTag)
+
     when (shouldReactToLongClicks) {
         true ->
             LongPressIconButton(
@@ -117,11 +125,7 @@ internal fun ActionButton(
                 },
                 enabled = isEnabled,
                 contentDescription = contentDescription,
-                modifier =
-                    when (testTag) {
-                        null -> Modifier
-                        else -> Modifier.testTag(testTag)
-                    },
+                modifier = taggedTarget,
             ) {
                 ActionButtonIcon(icon, tint, highlighted)
 
@@ -143,11 +147,7 @@ internal fun ActionButton(
                 },
                 enabled = isEnabled,
                 contentDescription = contentDescription,
-                modifier =
-                    when (testTag) {
-                        null -> Modifier
-                        else -> Modifier.testTag(testTag)
-                    },
+                modifier = taggedTarget,
             ) {
                 ActionButtonIcon(icon, tint, highlighted)
 

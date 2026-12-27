@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -26,6 +27,7 @@ import mozilla.components.compose.browser.toolbar.concept.Action.TabCounterActio
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_URL_BOX
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.ADDRESSBAR_PROGRESSBAR
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.NAVIGATION_BAR
+import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.SEARCH_SELECTOR
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.TABS_COUNTER
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -107,7 +109,8 @@ class ArfoxActiveBrowsingTrayCompositionTest {
         assertTrue(tray.getUnclippedBoundsInRoot().left < host.getUnclippedBoundsInRoot().left)
         origin.assertWidthIsAtLeast(96.dp)
         for (tag in listOf(TABS_COUNTER, "menu", "plus", "site-info", "reader")) {
-            compose.onNodeWithTag(tag, useUnmergedTree = true).assertWidthIsAtLeast(48.dp)
+            compose.onNodeWithTag(tag, useUnmergedTree = true)
+                .assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }
         compose.onNodeWithTag(ADDRESSBAR_PROGRESSBAR, useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("native-fallback").assertDoesNotExist()
@@ -187,6 +190,8 @@ class ArfoxActiveBrowsingTrayCompositionTest {
         assertEquals(112.dp, root.getUnclippedBoundsInRoot().height)
         assertTrue(root.getUnclippedBoundsInRoot().left < tray.getUnclippedBoundsInRoot().left)
         origin.assertWidthIsAtLeast(96.dp).assertHasClickAction()
+        compose.onNodeWithTag(SEARCH_SELECTOR, useUnmergedTree = true)
+            .assertHasClickAction().assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         assertTrue(tabs.getUnclippedBoundsInRoot().right <= origin.getUnclippedBoundsInRoot().left)
         assertTrue(origin.getUnclippedBoundsInRoot().right <= plus.getUnclippedBoundsInRoot().left)
         assertTrue(voice.getUnclippedBoundsInRoot().bottom <= origin.getUnclippedBoundsInRoot().top)

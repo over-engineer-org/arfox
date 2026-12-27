@@ -10,6 +10,8 @@ import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.redux.action.TabSearchAction
 import org.mozilla.fenix.tabstray.redux.action.TabsTrayAction
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
+import org.mozilla.fenix.tabstray.redux.state.currentLocalSearchResults
+import org.mozilla.fenix.tabstray.redux.state.isLocalTabSearchActive
 
 /**
  * [Middleware] that produces navigation side effects in response to [TabSearchAction].
@@ -28,9 +30,17 @@ class TabSearchNavigationMiddleware(private val onSearchResultClicked: (TabsTray
 
         when (action) {
             is TabSearchAction.SearchResultClicked -> {
-                when (action.searchResult) {
-                    is TabsTrayItem.Tab -> onSearchResultClicked(action.searchResult)
-                    is TabsTrayItem.TabGroup -> {}
+                val state = store.state
+                val clicked = action.searchResult as? TabsTrayItem.Tab ?: return
+                if (!state.isLocalTabSearchActive || state.tabSearchState.isSearching) return
+                // An old row callback must not select a closed tab or a tab from the other mode.
+                val visible = state.tabSearchState.searchResults.any {
+                    it is TabsTrayItem.Tab && it.id == clicked.id && it.private == clicked.private
+                }
+                if (visible) {
+                    state.currentLocalSearchResults(listOf(clicked))
+                        .firstOrNull { it.private == clicked.private }
+                        ?.let(onSearchResultClicked)
                 }
             }
 

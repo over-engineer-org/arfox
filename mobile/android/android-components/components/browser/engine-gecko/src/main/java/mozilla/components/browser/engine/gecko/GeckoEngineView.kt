@@ -227,6 +227,21 @@ constructor(
         )
     }
 
+    @Synchronized
+    override fun captureThumbnailForSession(session: EngineSession, onFinish: (Bitmap?) -> Unit) {
+        // The native GeckoDisplay binds capturePixels to its GeckoSession at request time.
+        // Require both the component's session and the actual attached GeckoView session.
+        if (session !is GeckoEngineSession ||
+            currentSession !== session ||
+            geckoView.session !== session.geckoSession
+        ) {
+            onFinish(null)
+            return
+        }
+
+        captureThumbnail(onFinish)
+    }
+
     override fun captureFullPage(onFinish: (Bitmap?) -> Unit) {
         emitGeckoEngineViewFact(
             Action.IMPLEMENTATION_DETAIL,

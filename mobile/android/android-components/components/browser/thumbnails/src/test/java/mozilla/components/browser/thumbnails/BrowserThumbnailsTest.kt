@@ -12,11 +12,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.StandardTestDispatcher
 import mozilla.components.browser.state.action.BrowserAction
 import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.browser.state.action.EngineAction
+import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.createTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.thumbnails.facts.BrowserThumbnailsFacts
 import mozilla.components.browser.thumbnails.storage.ThumbnailStorage
+import mozilla.components.concept.engine.EngineSession
 import mozilla.components.concept.engine.EngineView
 import mozilla.components.support.base.Component
 import mozilla.components.support.base.facts.Action
@@ -26,10 +29,12 @@ import mozilla.components.support.test.middleware.CaptureActionsMiddleware
 import mozilla.components.support.test.mock
 import mozilla.components.support.test.robolectric.testContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
@@ -44,10 +49,12 @@ class BrowserThumbnailsTest {
     private lateinit var engineView: EngineView
     private lateinit var thumbnails: BrowserThumbnails
     private val tabId = "test-tab"
-    private val tab = createTab("https://www.mozilla.org", id = tabId)
+    private val engineSession: EngineSession = mock()
+    private val tab = createTab("https://www.mozilla.org", id = tabId, engineSession = engineSession)
 
     private val testDispatcher = StandardTestDispatcher()
     private val captureActionsMiddleware = CaptureActionsMiddleware<BrowserState, BrowserAction>()
+    private var lastCaptureOwner: EngineSession? = null
 
     @Before
     fun setup() {
@@ -90,9 +97,9 @@ class BrowserThumbnailsTest {
         thumbnails.start()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        `when`(engineView.captureThumbnail(any())).thenAnswer {
+        `when`(engineView.captureThumbnailForSession(any(), any())).thenAnswer {
             // if engineView responds with a bitmap
-            (it.arguments[0] as (Bitmap?) -> Unit).invoke(bitmap)
+            (it.arguments[1] as (Bitmap?) -> Unit).invoke(bitmap)
         }
 
         captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
@@ -110,17 +117,13 @@ class BrowserThumbnailsTest {
     @Suppress("UNCHECKED_CAST")
     @Test
     fun `feature never updates the store if there is no thumbnail bitmap`() {
-        val store = BrowserStore(mock(), middleware = listOf(captureActionsMiddleware))
-
-        // clear InitAction
+        // Use the real owner fixture so the callback actually exercises a bound null result.
         captureActionsMiddleware.reset()
+        val feature = thumbnails
 
-        val engineView: EngineView = mock()
-        val feature = BrowserThumbnails(testContext, engineView, store)
-
-        `when`(engineView.captureThumbnail(any())).thenAnswer {
+        `when`(engineView.captureThumbnailForSession(any(), any())).thenAnswer {
             // if engineView responds with a bitmap
-            (it.arguments[0] as (Bitmap?) -> Unit).invoke(null)
+            (it.arguments[1] as (Bitmap?) -> Unit).invoke(null)
         }
 
         feature.requestScreenshot(ANY_TRIGGER)
@@ -130,7 +133,7 @@ class BrowserThumbnailsTest {
 
     @Suppress("UNCHECKED_CAST")
     @Test
-    fun `feature never updates the store if there is no tab ID`() {
+    fun `current owner receives its captured bitmap once`() {
         val thumbnailStorage: ThumbnailStorage = mock()
         `when`(thumbnailStorage.saveThumbnail(any(), any())).thenReturn(Job())
         val store =
@@ -150,9 +153,9 @@ class BrowserThumbnailsTest {
         val feature = BrowserThumbnails(testContext, engineView, store)
         val bitmap: Bitmap = mock()
 
-        `when`(engineView.captureThumbnail(any())).thenAnswer {
+        `when`(engineView.captureThumbnailForSession(any(), any())).thenAnswer {
             // if engineView responds with a bitmap
-            (it.arguments[0] as (Bitmap?) -> Unit).invoke(bitmap)
+            (it.arguments[1] as (Bitmap?) -> Unit).invoke(bitmap)
         }
 
         feature.requestScreenshot(ANY_TRIGGER)
@@ -161,6 +164,165 @@ class BrowserThumbnailsTest {
             assertEquals(tabId, action.sessionId)
             assertEquals(bitmap, action.thumbnail)
         }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun pendingCapture(): (Bitmap?) -> Unit {
+        var callback: ((Bitmap?) -> Unit)? = null
+        doAnswer {
+            lastCaptureOwner = it.arguments[0] as EngineSession
+            callback = it.arguments[1] as (Bitmap?) -> Unit
+            null
+        }.`when`(engineView).captureThumbnailForSession(any(), any())
+
+        thumbnails.requestScreenshot(ANY_TRIGGER)
+        return requireNotNull(callback)
+    }
+
+    @Test
+    fun `delayed capture from normal tab cannot be stored in a newly selected private tab`() {
+        val privateSession: EngineSession = mock()
+        val privateTab = createTab("https://private.invalid", private = true, engineSession = privateSession)
+        store.dispatch(TabListAction.AddTabAction(privateTab))
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(TabListAction.SelectTabAction(privateTab.id))
+        callback(bitmap)
+
+        assertSame(engineSession, lastCaptureOwner)
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `delayed private capture cannot be recorded under a normal tab`() {
+        val privateSession: EngineSession = mock()
+        val privateTab = createTab("https://private.invalid", private = true, engineSession = privateSession)
+        store.dispatch(TabListAction.AddTabAction(privateTab, select = true))
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(TabListAction.SelectTabAction(tabId))
+        callback(bitmap)
+
+        assertSame(privateSession, lastCaptureOwner)
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `same tab navigation drops the bitmap from its earlier content generation`() {
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(ContentAction.UpdateUrlAction(tabId, "https://other.invalid"))
+        callback(bitmap)
+
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `same URL reload also invalidates captured content`() {
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, true))
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, false))
+        callback(bitmap)
+
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `relinked engine session drops a result from the original engine`() {
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(EngineAction.UnlinkEngineSessionAction(tabId))
+        store.dispatch(EngineAction.LinkEngineSessionAction(tabId, mock()))
+        callback(bitmap)
+
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `relink of the same engine changes the attachment generation`() {
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(EngineAction.UnlinkEngineSessionAction(tabId))
+        store.dispatch(EngineAction.LinkEngineSessionAction(tabId, engineSession, timestamp = 123L))
+        callback(bitmap)
+
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `closed tab releases its undelivered capture`() {
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        store.dispatch(TabListAction.RemoveTabAction(tabId))
+        callback(bitmap)
+
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `feature stop invalidates a pending capture`() {
+        val callback = pendingCapture()
+        val bitmap: Bitmap = mock()
+
+        thumbnails.stop()
+        callback(bitmap)
+
+        verify(bitmap).recycle()
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `new capture supersedes an older result for the same tab`() {
+        val first = pendingCapture()
+        val second = pendingCapture()
+        val oldBitmap: Bitmap = mock()
+        val currentBitmap: Bitmap = mock()
+
+        first(oldBitmap)
+        second(currentBitmap)
+
+        verify(oldBitmap).recycle()
+        verify(currentBitmap, never()).recycle()
+        captureActionsMiddleware.assertFirstAction(ContentAction.UpdateThumbnailAction::class) { action ->
+            assertEquals(tabId, action.sessionId)
+            assertEquals(currentBitmap, action.thumbnail)
+        }
+    }
+
+    @Test
+    fun `no selected tab never starts a capture`() {
+        store.dispatch(TabListAction.RemoveTabAction(tabId))
+
+        thumbnails.requestScreenshot(ANY_TRIGGER)
+
+        verify(engineView, never()).captureThumbnailForSession(any(), any())
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
+    }
+
+    @Test
+    fun `selected tab without an engine session never starts a capture`() {
+        val detached = createTab("https://detached.invalid")
+        store.dispatch(TabListAction.AddTabAction(detached, select = true))
+
+        thumbnails.requestScreenshot(ANY_TRIGGER)
+
+        verify(engineView, never()).captureThumbnailForSession(any(), any())
+        captureActionsMiddleware.assertNotDispatched(ContentAction.UpdateThumbnailAction::class)
     }
 
     @Test
@@ -172,7 +334,7 @@ class BrowserThumbnailsTest {
         thumbnails.start()
         testDispatcher.scheduler.advanceUntilIdle()
 
-        verify(engineView, never()).captureThumbnail(any())
+        verify(engineView, never()).captureThumbnailForSession(any(), any())
     }
 
     @Test
@@ -219,8 +381,8 @@ class BrowserThumbnailsTest {
     @Test
     fun `requestScreenshot emits a capture_result fact with SUCCEEDED when the engine returns a bitmap`() {
         val bitmap: Bitmap = mock()
-        `when`(engineView.captureThumbnail(any())).thenAnswer {
-            (it.arguments[0] as (Bitmap?) -> Unit).invoke(bitmap)
+        `when`(engineView.captureThumbnailForSession(any(), any())).thenAnswer {
+            (it.arguments[1] as (Bitmap?) -> Unit).invoke(bitmap)
         }
 
         CollectionProcessor.withFactCollection { facts ->
@@ -234,8 +396,8 @@ class BrowserThumbnailsTest {
     @Suppress("UNCHECKED_CAST")
     @Test
     fun `requestScreenshot emits a capture_result fact with NULL_BITMAP when the engine returns null`() {
-        `when`(engineView.captureThumbnail(any())).thenAnswer {
-            (it.arguments[0] as (Bitmap?) -> Unit).invoke(null)
+        `when`(engineView.captureThumbnailForSession(any(), any())).thenAnswer {
+            (it.arguments[1] as (Bitmap?) -> Unit).invoke(null)
         }
 
         CollectionProcessor.withFactCollection { facts ->
@@ -255,15 +417,15 @@ class BrowserThumbnailsTest {
 
             val resultFact = facts.single { it.item == BrowserThumbnailsFacts.Items.CAPTURE_RESULT }
             assertEquals(BrowserThumbnailsFacts.CaptureResults.LOW_MEMORY, resultFact.value)
-            verify(engineView, never()).captureThumbnail(any())
+            verify(engineView, never()).captureThumbnailForSession(any(), any())
         }
     }
 
     @Suppress("UNCHECKED_CAST")
     @Test
     fun `requestScreenshot emits a capture_duration fact when the engine callback fires`() {
-        `when`(engineView.captureThumbnail(any())).thenAnswer {
-            (it.arguments[0] as (Bitmap?) -> Unit).invoke(mock())
+        `when`(engineView.captureThumbnailForSession(any(), any())).thenAnswer {
+            (it.arguments[1] as (Bitmap?) -> Unit).invoke(mock())
         }
 
         CollectionProcessor.withFactCollection { facts ->

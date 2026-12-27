@@ -29,6 +29,7 @@ import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.SecurityInfo
+import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.thumbnails.BrowserThumbnails
@@ -746,39 +747,53 @@ class BrowserToolbarMiddleware(
         )
 
     private fun onSiteInfoClicked() {
-        val tab = browserStore.state.selectedTab ?: return
-        scope.launch(ioDispatcher) {
+        val requestedTab = browserStore.state.selectedTab ?: return
+        // This scope belongs to the browser view lifecycle. Keep navigation on
+        // that scope, and perform only the permissions lookup on the IO dispatcher.
+        scope.launch {
             val sitePermissions: SitePermissions? =
-                tab.content.url.getOrigin()?.let { origin ->
-                    permissionsStorage.findSitePermissionsBy(origin, private = tab.content.private)
+                withContext(ioDispatcher) {
+                    requestedTab.content.url.getOrigin()?.let { origin ->
+                        permissionsStorage.findSitePermissionsBy(origin, private = requestedTab.content.private)
+                    }
                 }
 
-            scope.launch(Dispatchers.Main) {
-                trackingProtectionUseCases.containsException(tab.id) { hasTrackingProtectionException ->
-                    scope.launch {
-                        val isTrackingProtectionEnabled =
-                            tab.trackingProtection.enabled && !hasTrackingProtectionException
-                        val directions =
-                            BrowserFragmentDirections.actionBrowserFragmentToTrustPanelFragment(
-                                sessionId = tab.id,
-                                url = tab.content.url,
-                                title = tab.content.title,
-                                isLocalPdf = tab.content.url.isContentUrl(),
-                                isSecured = tab.content.securityInfo.isSecure,
-                                sitePermissions = sitePermissions,
-                                certificate = tab.content.securityInfo.certificate,
-                                permissionHighlights = tab.content.permissionHighlights,
-                                isTrackingProtectionEnabled = isTrackingProtectionEnabled,
-                            )
-                        navController.nav(
-                            R.id.browserFragment,
-                            directions,
+            if (currentSiteInfoTab(requestedTab) == null) return@launch
+            trackingProtectionUseCases.containsException(requestedTab.id) { hasTrackingProtectionException ->
+                scope.launch navigate@{
+                    // Permission and tracking-protection lookups may outlive
+                    // the selected tab. Never present stale site data over another page.
+                    val tab = currentSiteInfoTab(requestedTab) ?: return@navigate
+                    val isTrackingProtectionEnabled =
+                        tab.trackingProtection.enabled && !hasTrackingProtectionException
+                    val directions =
+                        BrowserFragmentDirections.actionBrowserFragmentToTrustPanelFragment(
+                            sessionId = tab.id,
+                            url = tab.content.url,
+                            title = tab.content.title,
+                            isLocalPdf = tab.content.url.isContentUrl(),
+                            isSecured = tab.content.securityInfo.isSecure,
+                            sitePermissions = sitePermissions,
+                            certificate = tab.content.securityInfo.certificate,
+                            permissionHighlights = tab.content.permissionHighlights,
+                            isTrackingProtectionEnabled = isTrackingProtectionEnabled,
                         )
-                    }
+                    navController.nav(
+                        R.id.browserFragment,
+                        directions,
+                    )
                 }
             }
         }
     }
+
+    /** Match the exact page (and therefore its origin), session and privacy scope. */
+    private fun currentSiteInfoTab(requestedTab: TabSessionState): TabSessionState? =
+        browserStore.state.selectedTab?.takeIf { current ->
+            current.id == requestedTab.id &&
+                current.content.url == requestedTab.content.url &&
+                current.content.private == requestedTab.content.private
+        }
 
     private fun updateStartBrowserActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) =
         store.dispatch(BrowserActionsStartUpdated(buildStartBrowserActions()))

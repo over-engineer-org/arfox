@@ -21,8 +21,9 @@ sealed interface TabSearchAction : TabsTrayAction {
      * When the list of matching open tabs has been computed for the current [SearchQueryChanged] action.
      *
      * @property results The complete list of open tabs that match the current query.
+     * @property requestId The search-state request identifier captured when scheduling the work.
      */
-    data class SearchResultsUpdated(val results: List<TabsTrayItem>) : TabSearchAction
+    data class SearchResultsUpdated(val results: List<TabsTrayItem>, val requestId: Long) : TabSearchAction
 
     /**
      * Fired when the user taps on a search result for an open tab.

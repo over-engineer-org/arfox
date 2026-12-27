@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import mozilla.components.browser.state.ext.getUrl
 import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.text.Text
@@ -49,7 +50,7 @@ internal class ArfoxQuickPageItemProvider(
 
     private fun item(tab: TabSessionState?): StandardMenuItem {
         val readerActive = tab?.readerState?.active == true
-        val pageUrl = arfoxPageUrl(tab?.readerState?.activeUrl ?: tab?.content?.url)
+        val pageUrl = arfoxPageUrl(tab?.getUrl())
         val enabled = when (action) {
             ArfoxQuickPageAction.Reader -> arfoxReaderEnabled(pageUrl, tab?.readerState?.readerable == true, readerActive)
             ArfoxQuickPageAction.Copy -> pageUrl != null
@@ -99,7 +100,7 @@ internal class ArfoxQuickPageItemProvider(
                 }
             }
             ArfoxQuickPageAction.Copy -> {
-                val url = arfoxPageUrl(tab.readerState.activeUrl ?: tab.content.url) ?: return
+                val url = arfoxPageUrl(tab.getUrl()) ?: return
                 Events.copyUrlTapped.record(NoExtras())
                 val clipboardHandler = clipboard()
                 if (tab.content.private) clipboardHandler.sensitiveText = url else clipboardHandler.text = url
@@ -121,7 +122,7 @@ internal class ArfoxPageAvailabilityProvider(
     scope: CoroutineScope,
 ) : MenuItemProvider {
     private fun canAct(tab: TabSessionState?): Boolean {
-        val url = tab?.readerState?.activeUrl ?: tab?.content?.url
+        val url = tab?.getUrl()
         return arfoxPageActionAvailable(url)
     }
 

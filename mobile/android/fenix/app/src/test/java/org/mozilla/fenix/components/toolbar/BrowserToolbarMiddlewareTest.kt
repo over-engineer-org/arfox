@@ -17,10 +17,12 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.spyk
 import io.mockk.verify
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,6 +40,7 @@ import mozilla.components.browser.state.action.PictureInPictureAction
 import mozilla.components.browser.state.action.ShareResourceAction
 import mozilla.components.browser.state.action.TabListAction.AddTabAction
 import mozilla.components.browser.state.action.TabListAction.RemoveTabAction
+import mozilla.components.browser.state.action.TabListAction.SelectTabAction
 import mozilla.components.browser.state.action.TrackingProtectionAction
 import mozilla.components.browser.state.action.TranslationsAction.SetEngineSupportedAction
 import mozilla.components.browser.state.engine.EngineMiddleware
@@ -90,6 +93,7 @@ import mozilla.components.concept.engine.EngineSession.LoadUrlFlags
 import mozilla.components.concept.engine.ipprotection.ProxyState
 import mozilla.components.concept.engine.ipprotection.ServiceState
 import mozilla.components.concept.engine.media.PictureInPictureVideoDetails
+import mozilla.components.concept.engine.permission.SitePermissions
 import mozilla.components.concept.engine.permission.SitePermissionsStorage
 import mozilla.components.concept.engine.prompt.ShareData
 import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
@@ -4016,6 +4020,94 @@ class BrowserToolbarMiddlewareTest {
             testDispatcher.scheduler.advanceUntilIdle()
             val updatedMenuButton = toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes
             assertEquals(expectedMenuButton(), updatedMenuButton)
+        }
+
+    @Test
+    fun `GIVEN pending private permission lookup WHEN normal tab is selected THEN do not open stale trust panel`() =
+        runTest(testDispatcher) {
+            val privateTab = createTab("https://private.example.invalid/article", private = true)
+            val normalTab = createTab("https://normal.example.invalid/", private = false)
+            val browserStore = BrowserStore(BrowserState(tabs = listOf(privateTab, normalTab), selectedTabId = privateTab.id))
+            val permissionResult = CompletableDeferred<SitePermissions?>()
+            every { navController.currentDestination?.id } returns R.id.browserFragment
+            coEvery { permissionsStorage.findSitePermissionsBy(any(), private = true) } coAnswers {
+                permissionResult.await()
+            }
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+            toolbarStore.dispatch(StartPageActions.SiteInfoClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { permissionsStorage.findSitePermissionsBy(any(), private = true) }
+
+            browserStore.dispatch(SelectTabAction(normalTab.id))
+            assertEquals(normalTab.id, browserStore.state.selectedTabId)
+            permissionResult.complete(null)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify(exactly = 0) { trackingProtectionUseCases.containsException }
+            verify(exactly = 0) { navController.navigate(any<NavDirections>(), null) }
+        }
+
+    @Test
+    fun `GIVEN pending tracking protection lookup WHEN selected tab navigates THEN do not open stale trust panel`() =
+        runTest(testDispatcher) {
+            val currentTab = createTab("https://first.example.invalid/")
+            val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+            val callback = slot<(Boolean) -> Unit>()
+            val containsExceptionUseCase = mockk<TrackingProtectionUseCases.ContainsExceptionUseCase>()
+            every { navController.currentDestination?.id } returns R.id.browserFragment
+            coEvery { permissionsStorage.findSitePermissionsBy(any(), private = false) } returns null
+            every { trackingProtectionUseCases.containsException } returns containsExceptionUseCase
+            every { containsExceptionUseCase(currentTab.id, capture(callback)) } just Runs
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+            toolbarStore.dispatch(StartPageActions.SiteInfoClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertTrue(callback.isCaptured)
+
+            browserStore.dispatch(UpdateUrlAction(currentTab.id, "https://second.example.invalid/"))
+            assertEquals("https://second.example.invalid/", browserStore.state.tabs.single().content.url)
+            callback.captured(false)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify(exactly = 0) { navController.navigate(any<NavDirections>(), null) }
+        }
+
+    @Test
+    fun `GIVEN unchanged selected site WHEN asynchronous lookups finish THEN open its native trust panel`() =
+        runTest(testDispatcher) {
+            val currentTab = createTab("https://stable.example.invalid/", private = true)
+            val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+            val callback = slot<(Boolean) -> Unit>()
+            val containsExceptionUseCase = mockk<TrackingProtectionUseCases.ContainsExceptionUseCase>()
+            every { navController.currentDestination?.id } returns R.id.browserFragment
+            coEvery { permissionsStorage.findSitePermissionsBy(any(), private = true) } returns null
+            every { trackingProtectionUseCases.containsException } returns containsExceptionUseCase
+            every { containsExceptionUseCase(currentTab.id, capture(callback)) } just Runs
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+            toolbarStore.dispatch(StartPageActions.SiteInfoClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertTrue(callback.isCaptured)
+            callback.captured(false)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify {
+                navController.navigate(
+                    BrowserFragmentDirections.actionBrowserFragmentToTrustPanelFragment(
+                        sessionId = currentTab.id,
+                        url = currentTab.content.url,
+                        title = currentTab.content.title,
+                        isLocalPdf = false,
+                        isSecured = currentTab.content.securityInfo.isSecure,
+                        sitePermissions = null,
+                        certificate = currentTab.content.securityInfo.certificate,
+                        permissionHighlights = currentTab.content.permissionHighlights,
+                        isTrackingProtectionEnabled = currentTab.trackingProtection.enabled,
+                    ),
+                    null,
+                )
+            }
         }
 
     @Test

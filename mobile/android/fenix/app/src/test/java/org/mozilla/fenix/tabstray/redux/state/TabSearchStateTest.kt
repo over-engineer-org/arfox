@@ -57,4 +57,10 @@ class TabSearchStateTest {
 
         assertFalse(state.showNoResults)
     }
+
+    @Test
+    fun `WHEN latest query is pending THEN no-results message waits for its completion`() {
+        assertFalse(TabSearchState(query = "mozilla", isSearching = true).showNoResults)
+    }
+
 }

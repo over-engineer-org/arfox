@@ -126,6 +126,7 @@ import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsIntegration
 import org.mozilla.fenix.tabstray.ui.animation.defaultPredictivePopTransitionSpec
 import org.mozilla.fenix.tabstray.ui.animation.defaultTransitionSpec
 import org.mozilla.fenix.tabstray.ui.animation.popTransitionSpec
+import org.mozilla.fenix.tabstray.ui.tabsearch.ArfoxPrivateTabSearchIme
 import org.mozilla.fenix.tabstray.ui.tabsearch.TabSearchScreen
 import org.mozilla.fenix.tabstray.ui.tabstray.ArfoxTabManagerSafeFrame
 import org.mozilla.fenix.tabstray.ui.tabstray.TabsTray
@@ -391,10 +392,12 @@ class TabManagementFragment : Fragment() {
                 // Search is a sibling of the deck and must keep results above the IME, too.
                 // The consuming frame leaves the search bar's native inset handling intact.
                 ArfoxTabManagerSafeFrame {
-                    TabSearchScreen(
-                        state = state.tabSearchState,
-                        onAction = tabsTrayStore::dispatch,
-                    )
+                    ArfoxPrivateTabSearchIme(privateMode = state.selectedPage == Page.PrivateTabs) {
+                        TabSearchScreen(
+                            state = state.tabSearchState,
+                            onAction = tabsTrayStore::dispatch,
+                        )
+                    }
                 }
             }
             entry<TabManagerNavDestination.ExpandedTabGroup>(

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -46,6 +47,12 @@ import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
 import mozilla.components.compose.browser.toolbar.store.DisplayState
 import mozilla.components.compose.browser.toolbar.ui.Origin
+
+/**
+ * The grouped tray budgets 48dp cells, so its native clickable nodes must occupy those
+ * cells rather than only the centered artwork. Other toolbar layouts retain their sizes.
+ */
+internal val LocalArfoxDockTouchTargets = staticCompositionLocalOf { false }
 
 /** One floating, grouped display surface, including Home; not selected for edit mode, top chrome or custom tabs. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -113,7 +120,10 @@ private fun BrowsingTrayContent(
             testTag = if (expanded) NAVIGATION_BAR else "ARFOX_BROWSING_DOCK"
         },
     ) {
-        CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+        CompositionLocalProvider(
+            LocalContentColor provides colors.onSurface,
+            LocalArfoxDockTouchTargets provides true,
+        ) {
             Column {
                 if (plan.accessoryRow) {
                     // The native expanded toolbar reserves 48dp; Home may independently

@@ -5,10 +5,17 @@ package org.mozilla.fenix.tabstray.ui.fab
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,15 +25,18 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mozilla.components.browser.state.state.createTab
 import mozilla.components.compose.base.theme.Theme
-import mozilla.components.compose.base.theme.acornDarkColorScheme
-import mozilla.components.compose.base.theme.acornLightColorScheme
-import mozilla.components.compose.base.theme.acornPrivateColorScheme
+import mozilla.components.compose.base.theme.ardiaDarkColorScheme
+import mozilla.components.compose.base.theme.ardiaLightColorScheme
+import mozilla.components.compose.base.theme.ardiaOledColorScheme
+import mozilla.components.compose.base.theme.ardiaPrivateColorScheme
 import mozilla.components.support.test.robolectric.testContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -57,42 +67,45 @@ class TabManagerFloatingToolbarTest {
         )
 
     @Test
-    fun `Close all tabs menu item in light theme uses Error color`() {
-        val initialState = TabsTrayState(normalTabsState = TabsTrayState.NormalTabsState(items = testTabs))
-
-        setTestContent(initialState = initialState)
-
-        composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON).performClick()
-        composeTestRule.onNodeWithTag(CLOSE_ALL_TABS).assertExists().assert(hasTextColor(acornLightColorScheme().error))
+    fun `Close all tabs menu item in light theme has readable Error color`() {
+        val scheme = ardiaLightColorScheme()
+        assertReadableCriticalMenu(Theme.Light, scheme, scheme.error)
     }
 
     @Test
-    fun `Close all tabs menu item in private theme uses Error color`() {
-        val initialState = TabsTrayState(normalTabsState = TabsTrayState.NormalTabsState(items = testTabs))
-
-        setTestContent(
-            initialState = initialState,
-            theme = Theme.Private,
-        )
-
-        composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON).performClick()
-        composeTestRule
-            .onNodeWithTag(CLOSE_ALL_TABS)
-            .assertExists()
-            .assert(hasTextColor(acornPrivateColorScheme().error))
+    fun `Close all tabs menu item in private theme has readable tonal Error color`() {
+        val scheme = ardiaPrivateColorScheme()
+        assertReadableCriticalMenu(Theme.Private, scheme, scheme.onErrorContainer)
     }
 
     @Test
-    fun `Close all tabs menu item in dark theme uses Error color`() {
-        val initialState = TabsTrayState(normalTabsState = TabsTrayState.NormalTabsState(items = testTabs))
+    fun `Close all tabs menu item in dark theme has readable tonal Error color`() {
+        val scheme = ardiaDarkColorScheme()
+        assertReadableCriticalMenu(Theme.Dark, scheme, scheme.onErrorContainer)
+    }
 
-        setTestContent(
-            initialState = initialState,
-            theme = Theme.Dark,
-        )
+    @Test
+    fun `Close all tabs menu item in OLED theme has readable Error color`() {
+        val scheme = ardiaOledColorScheme()
+        assertReadableCriticalMenu(Theme.Oled, scheme, scheme.error)
+    }
+
+    private fun assertReadableCriticalMenu(theme: Theme, scheme: ColorScheme, expected: Color) {
+        val initialState = TabsTrayState(normalTabsState = TabsTrayState.NormalTabsState(items = testTabs))
+        setTestContent(initialState = initialState, theme = theme)
 
         composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON).performClick()
-        composeTestRule.onNodeWithTag(CLOSE_ALL_TABS).assertExists().assert(hasTextColor(acornDarkColorScheme().error))
+        // Prove the native critical row is actionable and inspect its actual text leaf,
+        // not merely the color-selection helper or a potentially merged result.
+        composeTestRule.onNodeWithTag(CLOSE_ALL_TABS).assertHasClickAction()
+        composeTestRule.onNodeWithText(
+            testContext.getString(R.string.tab_tray_menu_item_close),
+            useUnmergedTree = true,
+        ).assert(hasTextColor(expected))
+        val foreground = expected.luminance()
+        val background = scheme.surfaceBright.luminance()
+        val contrast = (maxOf(foreground, background) + 0.05f) / (minOf(foreground, background) + 0.05f)
+        assertTrue("$theme destructive label contrast is $contrast", contrast >= 4.5f)
     }
 
     @Test
@@ -124,8 +137,7 @@ class TabManagerFloatingToolbarTest {
     }
 
     @Test
-    fun `GIVEN user is not signed in WHEN on synced tabs page THEN clicking FAB does not trigger sync`() {
-        var clicked = false
+    fun `GIVEN user is not signed in WHEN on synced tabs page THEN FAB is genuinely disabled`() {
         val initialState =
             TabsTrayState(
                 selectedPage = Page.SyncedTabs,
@@ -134,36 +146,31 @@ class TabManagerFloatingToolbarTest {
 
         setTestContent(
             initialState = initialState,
-            onSyncedTabsFabClicked = { clicked = true },
         )
 
-        composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).performClick()
-
-        assert(!clicked)
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB)
+            .assertIsNotEnabled().assertHasNoClickAction()
     }
 
     @Test
-    fun `GIVEN reauth error exists WHEN on synced tabs page THEN clicking FAB does not trigger sync`() {
+    fun `GIVEN reauth error exists WHEN on synced tabs page THEN FAB is genuinely disabled`() {
         val reauthErrorString = testContext.getString(R.string.synced_tabs_reauth)
-        var clicked = false
         val initialState =
             TabsTrayState(
                 selectedPage = Page.SyncedTabs,
                 sync =
                     TabsTrayState.SyncState(
                         syncedTabs = listOf(SyncedTabsListItem.Error(errorText = reauthErrorString)),
-                        isSignedIn = false,
+                        isSignedIn = true,
                     ),
             )
 
         setTestContent(
             initialState = initialState,
-            onSyncedTabsFabClicked = { clicked = true },
         )
 
-        composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).performClick()
-
-        assert(!clicked)
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB)
+            .assertIsNotEnabled().assertHasNoClickAction()
     }
 
     @Test
@@ -205,14 +212,27 @@ class TabManagerFloatingToolbarTest {
         val header = composeTestRule.onNodeWithTag("ARFOX_TRAY_HEADER", useUnmergedTree = true)
             .getUnclippedBoundsInRoot()
         val menu = composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON)
-            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).getUnclippedBoundsInRoot()
         val search = composeTestRule.onNodeWithTag(TabsTrayTestTag.TAB_SEARCH_ICON)
-            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).getUnclippedBoundsInRoot()
-        val plus = composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).getUnclippedBoundsInRoot()
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+        val plus = composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB)
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).getUnclippedBoundsInRoot()
         assertTrue(menu.right <= header.right && menu.left > header.left)
         assertTrue(menu.top >= header.top && menu.bottom <= header.bottom)
         assertTrue(search.top >= header.bottom)
         assertTrue(search.right <= plus.left)
+    }
+
+    @Test
+    fun `normal tray plus keeps the native new-tab action`() {
+        var newTabs = 0
+        setTestContent(
+            initialState = TabsTrayState(normalTabsState = TabsTrayState.NormalTabsState(items = testTabs)),
+            onOpenNewNormalTabClicked = { newTabs++ },
+        )
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB)
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+        assertEquals(1, newTabs)
     }
 
     @Test
@@ -225,7 +245,9 @@ class TabManagerFloatingToolbarTest {
             onTabSettingsClick = { settingsClicks++ },
         )
         composeTestRule.onNodeWithTag(TabsTrayTestTag.TAB_SEARCH_ICON).performClick()
-        composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON).performClick()
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON)
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            .performTouchInput { click(Offset(2f, center.y)) }
         composeTestRule.onNodeWithTag(TabsTrayTestTag.TAB_SETTINGS).performClick()
         assertEquals(listOf(TabsTrayAction.TabSearchClicked, TabsTrayAction.ThreeDotMenuShown), actions)
         assertEquals(1, settingsClicks)
@@ -271,6 +293,43 @@ class TabManagerFloatingToolbarTest {
     }
 
     @Test
+    fun `private lock removes the departing toolbar without waiting for its fade animation`() {
+        val current = mutableStateOf(
+            TabsTrayState(
+                selectedPage = Page.PrivateTabs,
+                privateBrowsing = TabsTrayState.PrivateBrowsingState(tabs = testTabs),
+            ),
+        )
+        composeTestRule.setContent {
+            FirefoxTheme(theme = Theme.Private) {
+                TabManagerFloatingToolbar(
+                    state = current.value,
+                    onAction = {},
+                    onTabPageClick = {},
+                    onOpenNewNormalTabClicked = {},
+                    onOpenNewPrivateTabClicked = {},
+                    onSyncedTabsFabClicked = {},
+                )
+            }
+        }
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).assertExists()
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            composeTestRule.runOnIdle {
+                current.value = current.value.copy(
+                    privateBrowsing = current.value.privateBrowsing.copy(isLocked = true),
+                )
+            }
+            composeTestRule.mainClock.advanceTimeBy(32L)
+            composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).assertDoesNotExist()
+            composeTestRule.onNodeWithTag("ARFOX_TRAY_PRIVATE_SWITCH").assertDoesNotExist()
+            composeTestRule.onNodeWithTag(TabsTrayTestTag.TAB_SEARCH_ICON).assertDoesNotExist()
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun `private switch uses the same native page selection callback as header navigation`() {
         val pages = mutableListOf<Page>()
         setTestContent(
@@ -278,7 +337,9 @@ class TabManagerFloatingToolbarTest {
             onTabPageClick = { pages += it },
         )
         composeTestRule.onNodeWithTag("ARFOX_TRAY_PRIVATE_SWITCH")
-            .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
+            .assertHasClickAction().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            // Hit near the edge of the 48dp clickable control, outside its centered 24dp artwork.
+            .performTouchInput { click(Offset(2f, center.y)) }
         assertEquals(listOf(Page.NormalTabs), pages)
     }
 
@@ -319,6 +380,7 @@ class TabManagerFloatingToolbarTest {
         initialState: TabsTrayState,
         theme: Theme = Theme.Light,
         onSyncedTabsFabClicked: () -> Unit = {},
+        onOpenNewNormalTabClicked: () -> Unit = {},
         onAction: (TabsTrayAction) -> Unit = {},
         onTabPageClick: (Page) -> Unit = {},
         onTabSettingsClick: () -> Unit = {},
@@ -349,7 +411,7 @@ class TabManagerFloatingToolbarTest {
                         state = tabsTrayStore.state,
                         onAction = dispatch,
                         onTabPageClick = onTabPageClick,
-                        onOpenNewNormalTabClicked = {},
+                        onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
                         onOpenNewPrivateTabClicked = {},
                         onSyncedTabsFabClicked = onSyncedTabsFabClicked,
                     )
@@ -406,10 +468,10 @@ class TabManagerFloatingToolbarTest {
         composeTestRule.onNodeWithTag(TabsTrayTestTag.NEW_TAB_GROUP).assertDoesNotExist()
     }
 
-    private fun hasTextColor(color: androidx.compose.ui.graphics.Color) =
+    private fun hasTextColor(color: Color) =
         SemanticsMatcher("Has text color matching $color") { node ->
             val textLayoutResults = mutableListOf<TextLayoutResult>()
             node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(textLayoutResults) == true &&
-                textLayoutResults.first().layoutInput.style.color == color
+                textLayoutResults.firstOrNull()?.layoutInput?.style?.color == color
         }
 }

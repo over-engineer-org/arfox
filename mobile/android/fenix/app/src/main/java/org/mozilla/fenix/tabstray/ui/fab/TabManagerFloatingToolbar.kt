@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FloatingActionButtonDefaults as M3FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,11 +37,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -93,6 +100,10 @@ internal fun TabManagerFloatingToolbar(
     onOpenNewPrivateTabClicked: () -> Unit,
     onSyncedTabsFabClicked: () -> Unit,
 ) {
+    // Unlike ordinary selection/page transitions, private lock is a security boundary.
+    // Do not leave a clickable disappearing toolbar alive during the exit animation.
+    if (state.selectedPage == Page.PrivateTabs && state.privateBrowsing.isLocked) return
+
     AnimatedVisibility(
         visible = state.isFloatingToolbarVisible,
         modifier = modifier,
@@ -117,11 +128,14 @@ internal fun TabManagerFloatingToolbar(
                         if (isPrivate) R.string.pbm_authentication_leave_private_tabs
                         else R.string.content_description_private_browsing,
                     ),
-                    modifier = Modifier.testTag("ARFOX_TRAY_PRIVATE_SWITCH"),
+                    // Enforce the clickable layout itself, not only surrounding
+                    // minimumInteractiveComponentSize space around the 24dp icon.
+                    modifier = Modifier.size(48.dp).testTag("ARFOX_TRAY_PRIVATE_SWITCH"),
                 ) {
                     Icon(
                         painter = painterResource(iconsR.drawable.mozac_ic_private_mode_24),
                         contentDescription = null,
+                        modifier = Modifier.size(24.dp),
                         tint = if (isPrivate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
@@ -226,18 +240,24 @@ internal fun TabDeckOverflow(
             showMenu = true
         },
         contentDescription = stringResource(R.string.open_tabs_menu),
-        modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
+        modifier = Modifier.size(48.dp).testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
     ) {
         Icon(
             painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
             contentDescription = null,
-            modifier = Modifier.rotate(90f),
+            modifier = Modifier.size(24.dp).rotate(90f),
         )
-        DropdownMenu(
-            menuItems = menuItems,
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-        )
+        // Critical native dropdown items inherit the active scheme's error color.
+        // Dark/private red is too dim on the popup's surfaceBright; scope its existing
+        // contrasting error-container foreground to this popup without changing other UI.
+        val colors = MaterialTheme.colorScheme
+        MaterialTheme(colorScheme = colors.copy(error = tabDeckCriticalTextColor(colors))) {
+            DropdownMenu(
+                menuItems = menuItems,
+                expanded = showMenu,
+                onDismissRequest = { showMenu = false },
+            )
+        }
     }
 
     if (showCloseAllTabsDialog) {
@@ -249,6 +269,14 @@ internal fun TabDeckOverflow(
             onDismiss = { showCloseAllTabsDialog = false },
         )
     }
+}
+
+/** Readable semantic error foreground for the tab deck's native DropdownMenu surface. */
+internal fun tabDeckCriticalTextColor(colors: ColorScheme): Color {
+    val foreground = colors.error.luminance()
+    val background = colors.surfaceBright.luminance()
+    val contrast = (maxOf(foreground, background) + 0.05f) / (minOf(foreground, background) + 0.05f)
+    return if (contrast >= 4.5f) colors.error else colors.onErrorContainer
 }
 
 @VisibleForTesting
@@ -269,7 +297,7 @@ internal fun FloatingToolbarFAB(
     @DrawableRes val icon: Int
     val contentDescription: String
     var colors = FloatingActionButtonDefaults.colorsPrimary()
-    var elevation = M3FloatingActionButtonDefaults.elevation()
+    val elevation = M3FloatingActionButtonDefaults.elevation()
     val onClick: () -> Unit
     var iconModifier: Modifier = Modifier
 
@@ -302,16 +330,34 @@ internal fun FloatingToolbarFAB(
             }
             if (isSyncDisabled) {
                 colors = FloatingActionButtonDefaults.colorsDisabled()
-                elevation =
-                    M3FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp,
-                        focusedElevation = 0.dp,
-                        hoveredElevation = 0.dp,
-                    )
             }
             iconModifier = Modifier.animateRotation(animate = state.sync.isSyncing)
         }
+    }
+
+    if (state.selectedPage == Page.SyncedTabs && isSyncDisabled) {
+        // The native FAB has no enabled parameter. Preserve its disabled paint, size and
+        // description without exposing a clickable control that can never perform an action.
+        val description = contentDescription
+        Surface(
+            modifier = Modifier.size(56.dp).testTag(TabsTrayTestTag.FAB).semantics {
+                this.contentDescription = description
+                role = Role.Button
+                disabled()
+            },
+            shape = M3FloatingActionButtonDefaults.shape,
+            color = colors.containerColor,
+            contentColor = colors.contentColor,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(id = icon),
+                    contentDescription = null,
+                    modifier = iconModifier,
+                )
+            }
+        }
+        return
     }
 
     FloatingActionButton(

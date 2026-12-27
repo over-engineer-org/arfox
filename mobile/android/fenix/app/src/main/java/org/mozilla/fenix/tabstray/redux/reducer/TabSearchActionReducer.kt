@@ -6,6 +6,8 @@ package org.mozilla.fenix.tabstray.redux.reducer
 
 import org.mozilla.fenix.tabstray.redux.action.TabSearchAction
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
+import org.mozilla.fenix.tabstray.redux.state.currentLocalSearchResults
+import org.mozilla.fenix.tabstray.redux.state.isLocalTabSearchActive
 
 /** Reducer for [TabSearchAction] dispatched from the Tabs Tray store. */
 object TabSearchActionReducer {
@@ -22,17 +24,34 @@ object TabSearchActionReducer {
     ): TabsTrayState {
         return when (action) {
             is TabSearchAction.SearchQueryChanged -> {
-                state.copy(
-                    tabSearchState =
-                        state.tabSearchState.copy(
+                if (!state.isLocalTabSearchActive) {
+                    state
+                } else {
+                    state.copy(
+                        tabSearchState = state.tabSearchState.reset().copy(
                             query = action.query,
-                            searchResults = state.tabSearchState.searchResults,
-                        )
-                )
+                            isSearching = action.query.isNotBlank(),
+                        ),
+                    )
+                }
             }
 
             is TabSearchAction.SearchResultsUpdated -> {
-                state.copy(tabSearchState = state.tabSearchState.copy(searchResults = action.results))
+                // Async filtering can finish out of order or after leaving/reopening the search.
+                // The reducer, not the worker, is the final authority on the live request.
+                if (!state.isLocalTabSearchActive ||
+                    !state.tabSearchState.isSearching ||
+                    state.tabSearchState.requestId != action.requestId
+                ) {
+                    state
+                } else {
+                    state.copy(
+                        tabSearchState = state.tabSearchState.copy(
+                            searchResults = state.currentLocalSearchResults(action.results),
+                            isSearching = false,
+                        ),
+                    )
+                }
             }
 
             is TabSearchAction.SearchResultClicked -> {
