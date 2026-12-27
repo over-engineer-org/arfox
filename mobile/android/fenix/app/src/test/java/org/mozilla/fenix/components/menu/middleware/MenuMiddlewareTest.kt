@@ -154,6 +154,25 @@ class MenuMiddlewareTest {
         assertEquals(listOf(MenuAction.CustomizeMenuBannerShown), passedOn.filterIsInstance<MenuEvent>())
     }
 
+    @Test
+    fun `GIVEN layout-only preview WHEN an item or customization event is dispatched THEN no native action is routed`() {
+        val provider = ReactingMenuItemProvider(reactingTo = MenuAction.CustomizeReaderView)
+        val host = FakeMenuHost()
+        val store = createStore(provider = provider, host = host, allowItemInteractions = false)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Layout still loads, but an otherwise valid provider event must not reach the provider.
+        assertEquals(
+            listOf(MenuItemsGroup.Row(id = MENU_GROUP_ID, items = listOf(readerViewItem))),
+            store.state.menuGroups,
+        )
+        store.dispatch(MenuAction.CustomizeReaderView)
+        store.dispatch(MenuAction.CustomizeMenuPopupClicked)
+
+        assertTrue(provider.events.isEmpty())
+        assertTrue(!host.isUsed)
+    }
+
     private fun createStore(
         provider: MenuItemProvider = ReactingMenuItemProvider(reactingTo = null),
         host: MenuHost = FakeMenuHost(),
@@ -161,6 +180,7 @@ class MenuMiddlewareTest {
         menuItemsRegistry: suspend (dispatch: (MenuStoreAction) -> Unit) -> MenuItemsRegistry = {
             registryOf(provider)
         },
+        allowItemInteractions: Boolean = true,
     ) =
         MenuStore(
             initialState = MenuState(emptyList()),
@@ -170,6 +190,7 @@ class MenuMiddlewareTest {
                         menuItemsRegistry = menuItemsRegistry,
                         host = host,
                         scope = CoroutineScope(testDispatcher),
+                        allowItemInteractions = allowItemInteractions,
                     )
                 ) + downstreamMiddleware,
         )

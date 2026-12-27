@@ -45,6 +45,8 @@ import mozilla.components.ui.icons.R as iconsR
  * @param onLongClickEvent Optional [MenuEvent] to dispatch when the menu item is long-clicked.
  * @param showContainer Whether the menu item should be shown inside a styled container.
  * @param shape The [Shape] to clip the background into.
+ * @param rowIndex The row index when secondary destinations are reflowed.
+ * @param allowFullTitle Whether an adaptive secondary tile can grow to show its entire title.
  */
 @Composable
 internal fun MenuGridItem(
@@ -59,6 +61,8 @@ internal fun MenuGridItem(
     onLongClickEvent: MenuEvent? = null,
     showContainer: Boolean = false,
     shape: Shape = RectangleShape,
+    rowIndex: Int = 0,
+    allowFullTitle: Boolean = false,
 ) {
     val description = contentDescription?.value
     val primaryTile = LocalArfoxPrimaryActions.current && showContainer && title != null
@@ -71,7 +75,13 @@ internal fun MenuGridItem(
 
     val containerModifier =
         modifier
-            .then(if (primaryTile) Modifier.heightIn(min = 72.dp) else Modifier)
+            .then(
+                when {
+                    primaryTile -> Modifier.heightIn(min = 72.dp)
+                    allowFullTitle -> Modifier.heightIn(min = 48.dp)
+                    else -> Modifier
+                },
+            )
             .clip(shape)
             .background(backgroundColor)
             .then(
@@ -88,7 +98,7 @@ internal fun MenuGridItem(
                 onLongClickEvent = onLongClickEvent,
                 onInteraction = onInteraction,
             )
-            .menuGridItemSemantics(index, description, onClickEvent, onLongClickEvent)
+            .menuGridItemSemantics(index, description, onClickEvent, onLongClickEvent, rowIndex)
 
     val verticalPadding = if (title == null) 0.dp else AcornTheme.layout.space.static150
 
@@ -105,7 +115,7 @@ internal fun MenuGridItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = if (title != null) Arrangement.Top else Arrangement.Center,
     ) {
-        MenuGridItemContent(title, icon, state)
+        MenuGridItemContent(title, icon, state, allowFullTitle = allowFullTitle)
     }
 }
 

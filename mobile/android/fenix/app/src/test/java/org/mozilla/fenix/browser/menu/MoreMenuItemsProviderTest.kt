@@ -10,6 +10,7 @@ import io.mockk.verify
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -23,6 +24,7 @@ import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.compose.menu.ui.MenuItemState
 import mozilla.components.ui.icons.R as iconsR
 import org.junit.Test
+import org.mozilla.fenix.R
 import org.mozilla.fenix.components.menu.MenuTarget
 import org.mozilla.fenix.components.menu.fake.FakeMenuHost
 import org.mozilla.fenix.components.menu.fake.reachableEvents
@@ -36,6 +38,40 @@ class MoreMenuItemsProviderTest {
         val children = listOf(translateItem, summarizeItem)
 
         assertEquals(children, provider().resolve(children).subMenuItems)
+    }
+
+    @Test
+    fun `ARFOX main and preview More retain a Show less control and original children`() = runTest {
+        val children = listOf(translateItem, summarizeItem)
+        listOf(MenuTarget.BrowserTab, MenuTarget.Home, MenuTarget.Preview).forEach { target ->
+            val item = provider(target = target).resolve(children)
+            assertFalse(item.hideOnExpand)
+            assertEquals(MenuItemTitle(Text.Resource(R.string.arfox_menu_show_less)), item.collapseTitle)
+            assertEquals(children, item.subMenuItems)
+            assertEquals(MenuAction.OnMoreMenuClicked, item.onClickEvent)
+        }
+    }
+
+    @Test
+    fun `native external and customization models keep original one-way behavior`() = runTest {
+        listOf(MenuTarget.CustomTab("external"), MenuTarget.CustomizeMenu).forEach { target ->
+            val item = provider(target = target).resolve(listOf(translateItem))
+            assertTrue(item.hideOnExpand)
+            assertNull(item.collapseTitle)
+        }
+    }
+
+    @Test
+    fun `Preview expansion never caches discovery or navigates even with a normal selected tab`() = runTest {
+        val settings = discoverySettings(highlight = true)
+        val provider = provider(target = MenuTarget.Preview, settings = settings)
+        provider.resolve(listOf(translateItem, summarizeItem))
+        val host = FakeMenuHost()
+
+        provider.onEvent(MenuAction.OnMoreMenuClicked, host)
+
+        verify(exactly = 0) { settings.cacheDiscoveryEvent(any()) }
+        assertFalse(host.isUsed)
     }
 
     @Test

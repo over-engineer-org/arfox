@@ -132,12 +132,24 @@ an official Mozilla/Firefox product, or as Ardia.
 
 - Review launcher and splash artwork, wordmarks, names, localized strings,
   in-app About, onboarding, privacy text, store listing and screenshots.
-  In the review baseline the default English and regional English
-  `about_content` strings said the app is produced by Mozilla despite its
-  ARFOX name. Verify corrected final English strings and every shipped
-  locale; untranslated or still-misleading copy remains a public release
-  hold. Remove or obtain permission for restricted marks in the actual
-  distributed product; a disclaimer alone is not a trademark license.
+  In the review baseline the default and regional English `about_content`
+  strings said the app is produced by Mozilla despite its ARFOX name. At
+  `edc7c978`, default and the two regional English values were corrected,
+  but the mapped-source audit found 112 legacy localized definitions. The
+  reviewed About follow-up changes the sole UI consumer in `AboutFragment`
+  to the fork-owned default-only `arfox_about_content` resource: the app is
+  an independent browser based on Firefox for Android, not an official
+  Mozilla or Ardia product. This intentionally uses accurate English
+  fallback across locales until fork-specific translations are reviewed.
+  Resource compilation/linking with a legacy Hindi fixture passed; full
+  Android About/locale smoke tests remain outstanding. The legacy localized
+  `about_content` definitions remain in source; the consumer change does
+  not strip them from packaging, and `raw/keep.xml` requests retention of
+  string resources. Verify the exact candidate APK inventory, the
+  About screen in English and all shipped locales, and reviewed translations;
+  untranslated or still-misleading copy remains a public release hold.
+  Remove or obtain permission for restricted marks in the actual distributed
+  product; this disclaimer alone is not a trademark license.
 - The current debug package is `org.mozilla.fenix.debug`. Confirm the
   independent production application ID, publisher identity, brand clearance
   (ARFOX name/marks, relevant jurisdictions), signing and update track with

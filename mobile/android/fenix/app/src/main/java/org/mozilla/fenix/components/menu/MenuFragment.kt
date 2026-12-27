@@ -508,6 +508,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                         menuItemsRegistry = { dispatch -> buildMenuItemsRegistry(isRestored, dispatch) },
                         host = DefaultMenuHost(findNavController()),
                         scope = viewLifecycleOwner.lifecycle.coroutineScope,
+                        allowItemInteractions = args.accessPoint != MenuAccessPoint.Preview,
                     ),
                     MenuTelemetryMiddleware(accessPoint = args.accessPoint),
                     ToolbarMenuHighlightMiddleware(
@@ -546,18 +547,22 @@ class MenuFragment : BottomSheetDialogFragment() {
                 onShownDecided = { wasCustomizeMenuBannerShown = it },
             )
         val original = buildMenuConfigurationFor(args.accessPoint, customizationInfo, customizedSectionsInfo)
-        val arfoxMainMenu = args.accessPoint == MenuAccessPoint.Browser || args.accessPoint == MenuAccessPoint.Home
         val factory = buildMenuItemProvidersFactory(customizeMenuBannerSession)
-        val target = if (args.accessPoint == MenuAccessPoint.Browser) MenuTarget.BrowserTab else MenuTarget.Home
+        val pageActionTarget = when (args.accessPoint) {
+            MenuAccessPoint.Browser -> MenuTarget.BrowserTab
+            MenuAccessPoint.Home -> MenuTarget.Home
+            MenuAccessPoint.Preview -> MenuTarget.Preview
+            MenuAccessPoint.External -> null
+        }
         return MenuItemsRegistry(
-            configuration = if (arfoxMainMenu) arfoxMenuLayout(original, args.accessPoint == MenuAccessPoint.Browser) else original,
+            configuration = arfoxMenuLayoutForAccessPoint(original, args.accessPoint),
             resolver = { item ->
                 val provider = factory.buildProviderFor(item)
-                if (arfoxMainMenu && (item == FenixMenuItem.Share || item == FenixMenuItem.FindInPage)) {
+                if (pageActionTarget != null && (item == FenixMenuItem.Share || item == FenixMenuItem.FindInPage)) {
                     ArfoxPageAvailabilityProvider(
                         delegate = provider,
                         browserStore = requireComponents.core.store,
-                        target = target,
+                        target = pageActionTarget,
                         scope = viewLifecycleOwner.lifecycle.coroutineScope,
                     )
                 } else {

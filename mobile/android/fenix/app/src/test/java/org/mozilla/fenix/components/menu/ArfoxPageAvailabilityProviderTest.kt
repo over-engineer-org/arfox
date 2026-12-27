@@ -48,6 +48,16 @@ class ArfoxPageAvailabilityProviderTest {
     }
 
     @Test
+    fun `layout-only Preview keeps Share and Find disabled even if a normal or private article is selected`() = runTest {
+        for (isPrivate in listOf(false, true)) {
+            assertBothDisabled(
+                selectedStore(createTab(url = ARTICLE, id = TAB_ID, private = isPrivate)),
+                MenuTarget.Preview,
+            )
+        }
+    }
+
+    @Test
     fun `normal link preserves native Share and Find event routing and current article identity`() = runTest {
         val tab = createTab(url = ARTICLE, title = "QA article", id = TAB_ID)
         val store = selectedStore(tab)

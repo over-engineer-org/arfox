@@ -215,12 +215,16 @@ class DefaultShareSheetLauncher(
         if (id != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             scope.launch {
                 val qrCodeAction =
-                    withContext(ioDispatcher) {
-                        sendQRCodeChooserAction(
-                            context = applicationContext,
-                            url = displayUrl,
-                            id = id,
-                        )
+                    if (ShareSheetChooserAction.QR_CODE in chooserActions) {
+                        withContext(ioDispatcher) {
+                            sendQRCodeChooserAction(
+                                context = applicationContext,
+                                url = displayUrl,
+                                id = id,
+                            )
+                        }
+                    } else {
+                        null
                     }
 
                 shareDelegate.shareWithChooserActions(
@@ -287,7 +291,7 @@ class DefaultShareSheetLauncher(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             scope.launch {
                 val qrCodeAction =
-                    if (urls.size == 1) {
+                    if (urls.size == 1 && ShareSheetChooserAction.QR_CODE in chooserActions) {
                         withContext(ioDispatcher) {
                             sendQRCodeChooserAction(
                                 context = applicationContext,

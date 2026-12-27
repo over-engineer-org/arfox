@@ -28,6 +28,7 @@ import org.mozilla.fenix.components.menu.share.QRCodeGenerator
 import org.mozilla.fenix.components.share.CacheHelper
 import org.mozilla.fenix.components.share.DefaultShareSheetLauncher
 import org.mozilla.fenix.components.share.ShareDelegate
+import org.mozilla.fenix.components.share.ShareSheetChooserAction
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -219,6 +220,65 @@ class ShareSheetLauncherTest {
         )
 
         assertEquals(4, actionsSlot.captured.size)
+    }
+
+    @Config(sdk = [34])
+    @Test
+    fun `GIVEN no QR chooser action WHEN sharing a private page THEN do not generate or cache a QR code`() {
+        val actionsSlot = slot<Array<ChooserAction>>()
+        every { mockShareDelegate.shareWithChooserActions(any(), any(), capture(actionsSlot)) } just runs
+
+        launcher.showSystemShareSheet(
+            id = "private-test",
+            url = "https://fixture.example.invalid/",
+            title = "Fixture",
+            isPrivate = true,
+            chooserActions = listOf(ShareSheetChooserAction.SEND_TO_DEVICES),
+        )
+
+        verify(exactly = 0) { mockQRCodeGenerator.generateQRCodeImage(any(), any(), any(), any()) }
+        verify(exactly = 0) { mockCacheHelper.saveBitmapToCache(any(), any(), any()) }
+        verify {
+            mockShareDelegate.shareWithChooserActions(
+                text = "https://fixture.example.invalid/",
+                subject = "Fixture",
+                actions = any(),
+            )
+        }
+        assertEquals(1, actionsSlot.captured.size)
+    }
+
+    @Config(sdk = [34])
+    @Test
+    fun `GIVEN default aggregate chooser actions WHEN sharing one private item THEN do not generate or cache QR`() {
+        val actionsSlot = slot<Array<ChooserAction>>()
+        every { mockShareDelegate.shareWithChooserActions(any(), any(), capture(actionsSlot)) } just runs
+
+        launcher.showSystemShareSheet(
+            items = listOf(ShareData(url = "https://fixture.example.invalid/", title = "Fixture", private = true)),
+            isPrivate = true,
+        )
+
+        verify(exactly = 0) { mockQRCodeGenerator.generateQRCodeImage(any(), any(), any(), any()) }
+        verify(exactly = 0) { mockCacheHelper.saveBitmapToCache(any(), any(), any()) }
+        assertEquals(1, actionsSlot.captured.size)
+    }
+
+    @Config(sdk = [34])
+    @Test
+    fun `GIVEN QR action explicitly offered WHEN sharing one item THEN preserve QR action and existing generation`() {
+        val actionsSlot = slot<Array<ChooserAction>>()
+        every { mockShareDelegate.shareWithChooserActions(any(), any(), capture(actionsSlot)) } just runs
+
+        launcher.showSystemShareSheet(
+            items = listOf(ShareData(url = "https://fixture.example.invalid/", title = "Fixture", private = true)),
+            isPrivate = true,
+            chooserActions = listOf(ShareSheetChooserAction.QR_CODE),
+        )
+
+        verify(exactly = 1) { mockQRCodeGenerator.generateQRCodeImage("https://fixture.example.invalid/", any(), any(), any()) }
+        verify(exactly = 1) { mockCacheHelper.saveBitmapToCache(any(), any(), any()) }
+        assertEquals(1, actionsSlot.captured.size)
     }
 
     @Config(sdk = [34])

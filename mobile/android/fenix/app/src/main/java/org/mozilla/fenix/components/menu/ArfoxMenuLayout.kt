@@ -78,6 +78,17 @@ internal fun arfoxMenuLayout(
     return top + primary + find + settings + lower + extensions + promos
 }
 
+/** Preview shows the same pinned browser layout, without targeting any open tab. */
+internal fun arfoxMenuLayoutForAccessPoint(
+    original: List<MenuSectionConfiguration>,
+    accessPoint: MenuAccessPoint,
+): List<MenuSectionConfiguration> = when (accessPoint) {
+    MenuAccessPoint.Browser,
+    MenuAccessPoint.Preview -> arfoxMenuLayout(original, browser = true)
+    MenuAccessPoint.Home -> arfoxMenuLayout(original, browser = false)
+    MenuAccessPoint.External -> original
+}
+
 /** Page controls are visible, but never operable against a home screen or absent tab. */
 internal fun arfoxPageUrl(url: String?): String? =
     url?.takeIf { candidate ->

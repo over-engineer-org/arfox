@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -28,11 +29,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.text.Text
+import mozilla.components.compose.base.text.value
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.base.theme.arfoxGlassPalette
 import mozilla.components.compose.base.theme.arfoxGlassPlate
@@ -68,7 +71,9 @@ internal fun MenuGridContainer(
     val displayedItems = items.displayedInGrid()
     val layered = LocalLayeredMenuChrome.current
     val floating = LocalFloatingMenuChrome.current
-    if (layered && isSticky && !showTitles) {
+    if (layered && !isSticky && showTitles && !LocalArfoxPrimaryActions.current && displayedItems.size == 4) {
+        ArfoxSecondaryGrid(displayedItems, onInteraction, modifier, backgroundColor)
+    } else if (layered && isSticky && !showTitles) {
         BoxWithConstraints(modifier.fillMaxWidth()) {
             // A true shared quick-actions capsule; never compress individual buttons.
             // Customized groups with too many actions or large text keep the native grid.
@@ -111,6 +116,80 @@ internal fun MenuGridContainer(
         StandardGridRow(displayedItems, onInteraction, modifier, isSticky, showTitles, backgroundColor, layered)
     }
 }
+
+/**
+ * Keep all secondary destinations in order. Use fewer columns when a complete localized
+ * title cannot fit at the current font scale; the three primary actions remain independent.
+ */
+@Composable
+private fun ArfoxSecondaryGrid(
+    items: List<MenuItem>,
+    onInteraction: (MenuEvent) -> Unit,
+    modifier: Modifier,
+    backgroundColor: Color,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val textMeasurer = rememberTextMeasurer()
+        val textStyle = AcornTheme.typography.caption
+        val gap = 6.dp
+        val horizontalPadding = AcornTheme.layout.space.static50
+        var widestTitle = 0
+        for (item in items) {
+            val width = textMeasurer.measure(
+                text = item.title.text.value,
+                style = textStyle,
+                maxLines = 1,
+                softWrap = false,
+            ).size.width
+            widestTitle = maxOf(widestTitle, width)
+        }
+        val columns = if (constraints.hasBoundedWidth) {
+            with(density) {
+                arfoxSecondaryGridColumns(
+                    availableWidth = constraints.maxWidth,
+                    requiredCellWidth = maxOf(48.dp.roundToPx(), widestTitle + 2 * horizontalPadding.roundToPx() + 2),
+                    gap = gap.roundToPx(),
+                )
+            }
+        } else {
+            4
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth()
+                .applyGridGroupStyle(isSticky = false, showTitles = true, backgroundColor = backgroundColor)
+                .testTag("ARFOX_MENU_SECONDARY_GRID")
+                .menuGridGroupSemantics(columns, rowCount = items.size / columns),
+            verticalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GridGroupContent(
+                        rowItems,
+                        onInteraction,
+                        isSticky = false,
+                        showTitles = true,
+                        layered = true,
+                        rowIndex = rowIndex,
+                        allowFullTitle = true,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Widths are measured in pixels, after parent insets, at the actual active font scale. */
+internal fun arfoxSecondaryGridColumns(availableWidth: Int, requiredCellWidth: Int, gap: Int): Int =
+    when {
+        availableWidth >= 4 * requiredCellWidth + 3 * gap -> 4
+        availableWidth >= 2 * requiredCellWidth + gap -> 2
+        else -> 1
+    }
 
 @Composable
 private fun StandardGridRow(
@@ -173,6 +252,8 @@ private fun RowScope.GridGroupContent(
     sharedCapsule: Boolean = false,
     layered: Boolean = LocalLayeredMenuChrome.current,
     contextLabel: String? = null,
+    rowIndex: Int = 0,
+    allowFullTitle: Boolean = false,
 ) {
     items.forEachIndexed { index, item ->
         val icon = item.icon ?: return@forEachIndexed
@@ -211,6 +292,8 @@ private fun RowScope.GridGroupContent(
             onLongClickEvent = item.onLongClickEvent,
             showContainer = !sharedCapsule && (!isSticky || layered),
             shape = shape,
+            rowIndex = rowIndex,
+            allowFullTitle = allowFullTitle,
         )
     }
 }

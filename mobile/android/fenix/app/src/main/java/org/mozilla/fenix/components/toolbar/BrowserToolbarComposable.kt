@@ -56,6 +56,8 @@ import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.appstate.AppAction.SearchAction.SearchEnded
 import org.mozilla.fenix.components.toolbar.ToolbarPosition.BOTTOM
 import org.mozilla.fenix.components.toolbar.ToolbarPosition.TOP
+import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripState
+import org.mozilla.fenix.tabgroups.strip.redux.TabGroupsStripStore
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.utils.Settings
 
@@ -75,6 +77,7 @@ import org.mozilla.fenix.utils.Settings
  * @param searchSuggestionsContent [Composable] as the search suggestions content to be displayed together with this
  *   toolbar.
  * @param navigationBarContent [Composable] content for the navigation bar.
+ * @param tabGroupsStripStore The native group strip store; its current visibility determines the bottom dock route.
  */
 @Suppress("LongParameterList")
 class BrowserToolbarComposable(
@@ -90,6 +93,7 @@ class BrowserToolbarComposable(
     private val tabGroupsStripContent: @Composable () -> Unit,
     private val searchSuggestionsContent: @Composable (Modifier) -> Unit,
     private val navigationBarContent: (@Composable () -> Unit)?,
+    private val tabGroupsStripStore: TabGroupsStripStore? = null,
 ) : ScrollableToolbar {
     init {
         if (!settings.shouldUseMinimalBottomToolbarWhenEnteringText) {
@@ -114,7 +118,19 @@ class BrowserToolbarComposable(
                     customTabSession == null && settings.shouldShowTabGroupsStrip
                 }
                 val isSearchActive = appStore.observeAsComposableState { it.searchState.isSearchActive }.value
-                val hasBottomStrip = (shouldShowTabStripAtBottom && !isSearchActive) || shouldShowTabGroupsStrip
+                // The feature may be enabled while the active tab is not in a group.
+                // Observe the same native state that decides whether TabGroupsStrip draws anything.
+                val tabGroupsStripState = if (shouldShowTabGroupsStrip) {
+                    tabGroupsStripStore?.stateFlow?.collectAsState()?.value
+                } else {
+                    null
+                }
+                val hasBottomStrip = arfoxHasVisibleBottomStrip(
+                    showBottomTabStrip = shouldShowTabStripAtBottom,
+                    isSearchActive = isSearchActive,
+                    showTabGroupsStrip = shouldShowTabGroupsStrip,
+                    tabGroupsStripState = tabGroupsStripState,
+                )
                 val customColors = browserScreenStore.observeAsComposableState { it.customTabColors }
                 val shouldUseBottomToolbar = remember { settings.shouldUseBottomToolbar }
 
@@ -204,13 +220,13 @@ class BrowserToolbarComposable(
                                             bottomDock = if (customTabSession == null) arfoxBrowserBottomDock else null,
                                             dockNavigationFallback = if (customTabSession == null) navigationBarContent else null,
                                             bottomDockExpanded = settings.isBottomExpandedToolbar(LocalConfiguration.current),
-                                            browsingTray = when {
-                                                customTabSession != null || hasBottomStrip -> null
-                                                knownNormalTab == true && settings.isDynamicToolbarEnabled &&
-                                                    !settings.shouldUseFixedTopToolbar ->
-                                                    BrowsingTrayStyle.Adaptive
-                                                else -> BrowsingTrayStyle.Solid
-                                            },
+                                            browsingTray = arfoxBrowsingTrayStyle(
+                                                isCustomTab = customTabSession != null,
+                                                hasBottomStrip = hasBottomStrip,
+                                                knownNormalTab = knownNormalTab == true,
+                                                isDynamicToolbarEnabled = settings.isDynamicToolbarEnabled,
+                                                shouldUseFixedTopToolbar = settings.shouldUseFixedTopToolbar,
+                                            ),
                                         )
                                         if (customTabSession != null) {
                                             navigationBarContent?.invoke()
@@ -366,4 +382,32 @@ class BrowserToolbarComposable(
             true -> Bottom
             false -> Top
         }
+}
+
+/** Only a real bottom strip should select the strip-compatible native dock. */
+internal fun arfoxHasVisibleBottomStrip(
+    showBottomTabStrip: Boolean,
+    isSearchActive: Boolean,
+    showTabGroupsStrip: Boolean,
+    tabGroupsStripState: TabGroupsStripState?,
+): Boolean =
+    (showBottomTabStrip && !isSearchActive) ||
+        (showTabGroupsStrip &&
+            // Preserve the previous safe route if a caller did not supply a native strip store.
+            (tabGroupsStripState == null || tabGroupsStripState is TabGroupsStripState.TabGroupStripVisible))
+
+/**
+ * Preserve custom/strip routes and existing normal/private paint policy.
+ * The component's geometry still selects native fallback for keyboard, wide, and constrained layouts.
+ */
+internal fun arfoxBrowsingTrayStyle(
+    isCustomTab: Boolean,
+    hasBottomStrip: Boolean,
+    knownNormalTab: Boolean,
+    isDynamicToolbarEnabled: Boolean,
+    shouldUseFixedTopToolbar: Boolean,
+): BrowsingTrayStyle? = when {
+    isCustomTab || hasBottomStrip -> null
+    knownNormalTab && isDynamicToolbarEnabled && !shouldUseFixedTopToolbar -> BrowsingTrayStyle.Adaptive
+    else -> BrowsingTrayStyle.Solid
 }

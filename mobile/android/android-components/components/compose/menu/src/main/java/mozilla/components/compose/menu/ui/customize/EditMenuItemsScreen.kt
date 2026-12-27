@@ -51,11 +51,13 @@ import mozilla.components.lib.state.ext.observeAsComposableState
  *
  * @param store The [CustomizableMenuItemsStore] managing the state and dispatching events for the items customization.
  * @param modifier The [Modifier] to be applied to the layout.
+ * @param fixedControlsNotice Optional host explanation of controls that remain fixed despite editor choices.
  */
 @Composable
 fun EditMenuItemsContent(
     store: CustomizableMenuItemsStore,
     modifier: Modifier = Modifier,
+    fixedControlsNotice: String? = null,
 ) {
     val state by store.observeAsComposableState { it }
     val animatedIds =
@@ -92,6 +94,7 @@ fun EditMenuItemsContent(
             expansions = expansions,
             leftPadding = leftPadding,
             rightPadding = rightPadding,
+            fixedControlsNotice = fixedControlsNotice,
         )
     }
 }
@@ -104,6 +107,7 @@ private fun EditMenuItemsList(
     expansions: ExpansionAnimations,
     leftPadding: Dp,
     rightPadding: Dp,
+    fixedControlsNotice: String?,
 ) {
     val itemSpacing = AcornTheme.layout.space.static150
     val announcer = rememberA11yUpdatesAnnouncer()
@@ -128,11 +132,17 @@ private fun EditMenuItemsList(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             item(key = DRAG_BAR) {
-                CustomizeMenuDragBar(
-                    text = stringResource(R.string.mozac_menu_customize_drag_items_to_reorder),
-                    onPreviewClick = { store.dispatch(PreviewClicked) },
-                    modifier = Modifier.overlapBelow(itemSpacing - AcornTheme.layout.space.static100),
-                )
+                CustomizeMenuPolicyNotice(fixedControlsNotice) {
+                    CustomizeMenuDragBar(
+                        text = stringResource(R.string.mozac_menu_customize_drag_items_to_reorder),
+                        onPreviewClick = { store.dispatch(PreviewClicked) },
+                        modifier = if (fixedControlsNotice == null) {
+                            Modifier.overlapBelow(itemSpacing - AcornTheme.layout.space.static100)
+                        } else {
+                            Modifier
+                        },
+                    )
+                }
             }
 
             editMenuItemRows(

@@ -42,6 +42,9 @@ class MoreMenuItemsProvider(
     private val summarizationSettings: SummarizationFeatureDiscoveryConfiguration,
     scope: CoroutineScope,
 ) : ExpandableMenuItemProvider {
+    // ARFOX's main menu and its layout-only preview retain the More header as an explicit collapse control.
+    private val collapsible = target == MenuTarget.BrowserTab || target == MenuTarget.Home || target == MenuTarget.Preview
+
     // What this currently expands to, as last configured by the menu.
     private var lastSubMenuItems: List<StandardMenuItem> = emptyList()
 
@@ -65,7 +68,8 @@ class MoreMenuItemsProvider(
             icon = icon(isHighlighted = isNormalTab && summarizationSettings.shouldHighlightOverflowMenuItem),
             subMenuItems = emptyList(),
             onClickEvent = MenuAction.OnMoreMenuClicked,
-            hideOnExpand = true,
+            hideOnExpand = !collapsible,
+            collapseTitle = if (collapsible) MenuItemTitle(Text.Resource(R.string.arfox_menu_show_less)) else null,
         )
 
     /**

@@ -1624,6 +1624,7 @@ abstract class BaseBrowserFragment :
                 (awesomeBarComposable ?: buildAwesomeBar(activity, toolbarStore, modifier)).SearchSuggestions()
             },
             navigationBarContent = browserNavigationBar?.asComposable(),
+            tabGroupsStripStore = if (customTabSessionId == null) tabGroupsStripStore else null,
         )
     }
 

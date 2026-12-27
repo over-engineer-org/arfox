@@ -92,6 +92,8 @@ private const val FOCUS_MOVE_TIMEOUT_MS = ANIMATION_DURATION_MS.toLong()
  * @param badge An optional badge to show.
  * @param actionButtonText An optional text to show in the expanded button indicator.
  * @param state The state of this menu item.
+ * @param collapseTitle An optional explicit title when expanded. Used with a retained header: collapsing changes
+ *   only local UI state and removes the children immediately, never dispatching an expansion event.
  */
 @Composable
 fun ExpandableHeaderItem(
@@ -109,6 +111,7 @@ fun ExpandableHeaderItem(
     badge: MenuItemBadge? = null,
     actionButtonText: Text? = null,
     state: MenuItemState = DEFAULT,
+    collapseTitle: MenuItemTitle? = null,
 ) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -126,17 +129,19 @@ fun ExpandableHeaderItem(
 
     if (!hideOnExpand || !isExpanded) {
         ExpandableMenuItemHeader(
-            title = title,
+            title = if (isExpanded) collapseTitle ?: title else title,
             isExpanded = isExpanded,
             onClick = {
                 isExpanded = !isExpanded
                 shouldMoveFocus =
                     hideOnExpand && isExpanded && subMenuItems.isNotEmpty() && context.isTouchExplorationEnabled()
-                onClickEvent?.let { onInteraction(it) }
+                if (isExpanded || collapseTitle == null) {
+                    onClickEvent?.let { onInteraction(it) }
+                }
             },
             modifier = modifier.onSizeChanged { headerHeight = it.height },
             role = role,
-            contentDescription = contentDescription,
+            contentDescription = if (isExpanded && collapseTitle != null) null else contentDescription,
             summary = summary,
             icon = icon,
             showNewIndicator = showNewIndicator,
@@ -148,24 +153,27 @@ fun ExpandableHeaderItem(
 
     // Sub-items replacing their header start from its height, so that the menu only grows when expanding.
     MenuItemAnimation(isExpanded = isExpanded, initialHeight = if (hideOnExpand) headerHeight else 0) {
-        subMenuItems.forEachIndexed { index, item ->
-            MenuListItem(
-                title = item.title,
-                contentDescription = item.contentDescription,
-                modifier = Modifier.clip(MaterialTheme.shapes.extraSmall),
-                role = item.role,
-                summary = item.summary,
-                icon = item.icon,
-                showNewIndicator = item.showNewIndicator,
-                badge = item.badge,
-                actionButton = item.actionButton,
-                trailingIcon = item.trailingIcon,
-                state = item.state,
-                onClickEvent = item.onClickEvent,
-                onShownEvent = item.onShownEvent,
-                onInteraction = onInteraction,
-                isAccessibilityFocusTarget = shouldMoveFocus && index == 0,
-            )
+        // Explicit collapse must make hidden actions unavailable immediately, even during the exit animation.
+        if (isExpanded || collapseTitle == null) {
+            subMenuItems.forEachIndexed { index, item ->
+                MenuListItem(
+                    title = item.title,
+                    contentDescription = item.contentDescription,
+                    modifier = Modifier.clip(MaterialTheme.shapes.extraSmall),
+                    role = item.role,
+                    summary = item.summary,
+                    icon = item.icon,
+                    showNewIndicator = item.showNewIndicator,
+                    badge = item.badge,
+                    actionButton = item.actionButton,
+                    trailingIcon = item.trailingIcon,
+                    state = item.state,
+                    onClickEvent = item.onClickEvent,
+                    onShownEvent = item.onShownEvent,
+                    onInteraction = onInteraction,
+                    isAccessibilityFocusTarget = shouldMoveFocus && index == 0,
+                )
+            }
         }
     }
 }

@@ -50,19 +50,25 @@ class ThumbnailStorage(
     private val maximumSize = context.pixelSizeFor(R.dimen.mozac_browser_thumbnails_maximum_size)
     private val scope = CoroutineScope(jobDispatcher)
 
+    // DiskLruCache serializes a single operation, not the order in which worker
+    // coroutines reach it. Keep mutations in submission order so a queued save
+    // cannot recreate a private thumbnail after its later removal/clear.
+    // Reads and decoding still use the existing worker pool and caller lifetime.
+    private val mutationDispatcher = jobDispatcher.limitedParallelism(1)
+
     init {
         privateDiskCache.clear(context)
     }
 
     /** Clears all the stored thumbnails in the disk cache. */
-    fun clearThumbnails(): Job = scope.launch {
+    fun clearThumbnails(): Job = scope.launch(mutationDispatcher) {
         logger.debug("Cleared all thumbnails from disk")
         sharedDiskCache.clear(context)
         privateDiskCache.clear(context)
     }
 
     /** Deletes the given thumbnail [Bitmap] from the disk cache with the provided session ID or url as its key. */
-    fun deleteThumbnail(sessionIdOrUrl: String, isPrivate: Boolean): Job = scope.launch {
+    fun deleteThumbnail(sessionIdOrUrl: String, isPrivate: Boolean): Job = scope.launch(mutationDispatcher) {
         logger.debug("Removed thumbnail from disk (sessionIdOrUrl = $sessionIdOrUrl)")
         if (isPrivate) {
             privateDiskCache.removeThumbnailData(context, sessionIdOrUrl)
@@ -125,7 +131,7 @@ class ThumbnailStorage(
     }
 
     /** Stores the given thumbnail [Bitmap] into the disk cache with the provided [ImageLoadRequest] as its key. */
-    fun saveThumbnail(request: ImageSaveRequest, bitmap: Bitmap): Job = scope.launch {
+    fun saveThumbnail(request: ImageSaveRequest, bitmap: Bitmap): Job = scope.launch(mutationDispatcher) {
         logger.debug("Saved thumbnail to disk (id = $request, " + "generationId = ${bitmap.generationId})")
         if (request.isPrivate) {
             privateDiskCache.putThumbnailBitmap(context, request, bitmap)

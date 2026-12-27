@@ -63,6 +63,32 @@ class ArfoxQuickPageItemProviderTest {
     }
 
     @Test
+    fun `Preview Reader and Copy never act on a selected normal or private article`() = runTest {
+        var clipboardRequests = 0
+        for (isPrivate in listOf(false, true)) {
+            val tab = createTab(
+                url = ARTICLE,
+                id = TAB_ID,
+                private = isPrivate,
+                readerState = ReaderState(readerable = true),
+            )
+            for (action in ArfoxQuickPageAction.entries) {
+                val preview = provider(action, selectedStore(tab), target = MenuTarget.Preview, clipboard = {
+                    clipboardRequests++
+                    mockClipboard
+                })
+                assertDisabled(preview)
+                val menu = FakeMenuHost()
+                preview.onEvent(ArfoxQuickPageEvent(action, TAB_ID), menu)
+                assertFalse(menu.isUsed)
+            }
+        }
+        assertEquals(0, clipboardRequests)
+        verify(exactly = 0) { appStore.dispatch(AppAction.ReaderViewAction.ReaderViewStarted) }
+        verify(exactly = 0) { appStore.dispatch(AppAction.UrlCopiedToClipboard) }
+    }
+
+    @Test
     fun `native Reader opens only on an eligible current article`() = runTest {
         val unreadable = createTab(url = ARTICLE, id = TAB_ID)
         assertDisabled(provider(ArfoxQuickPageAction.Reader, selectedStore(unreadable)))

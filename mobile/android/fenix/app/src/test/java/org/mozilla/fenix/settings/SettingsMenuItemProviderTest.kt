@@ -67,7 +67,7 @@ class SettingsMenuItemProviderTest {
     }
 
     @Test
-    fun `GIVEN preview or external target WHEN providing settings THEN preserve native labels and routing behavior`() {
+    fun `GIVEN preview or external target WHEN providing settings THEN preview has the ARFOX label but no action`() {
         val preview = SettingsMenuItemProvider(target = MenuTarget.Preview)
         val customTab = SettingsMenuItemProvider(target = MenuTarget.CustomTab("external"))
         val expected = StandardMenuItem(
@@ -76,7 +76,13 @@ class SettingsMenuItemProviderTest {
             onClickEvent = MenuAction.Navigate.Settings,
         )
 
-        assertEquals(expected, preview.itemsFlow.value.single())
+        assertEquals(
+            expected.copy(
+                title = MenuItemTitle(Text.Resource(R.string.arfox_menu_browser_settings)),
+                onClickEvent = null,
+            ),
+            preview.itemsFlow.value.single(),
+        )
         assertFalse(preview.handles(MenuAction.Navigate.Settings))
         assertEquals(expected, customTab.itemsFlow.value.single())
         assertTrue(customTab.handles(MenuAction.Navigate.Settings))

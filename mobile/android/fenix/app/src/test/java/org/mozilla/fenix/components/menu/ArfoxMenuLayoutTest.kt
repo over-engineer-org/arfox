@@ -102,6 +102,42 @@ class ArfoxMenuLayoutTest {
     }
 
     @Test
+    fun customizationPreviewShowsTheSameFixedBrowserLayoutWithoutChangingOtherChoices() {
+        val original = listOf(
+            section("library", FenixMenuItem.History),
+            section("account", FenixMenuItem.MozillaAccount),
+            section("tools", FenixMenuItem.Print, FenixMenuItem.More(listOf(FenixMenuItem.Extensions, FenixMenuItem.OpenInApp))),
+        )
+        val preview = arfoxMenuLayoutForAccessPoint(original, MenuAccessPoint.Preview)
+        assertEquals(arfoxMenuLayoutForAccessPoint(original, MenuAccessPoint.Browser), preview)
+        assertEquals(
+            listOf(
+                ARFOX_MENU_NAV, ARFOX_MENU_ACTIONS, ARFOX_MENU_FIND, ARFOX_MENU_SETTINGS,
+                "library", "account", "tools", ARFOX_MENU_EXTENSIONS,
+            ),
+            preview.map { it.id },
+        )
+        assertEquals(
+            listOf(FenixMenuItem.ArfoxReaderView, FenixMenuItem.ArfoxCopyLink, FenixMenuItem.Share),
+            preview[1].items,
+        )
+        assertEquals(listOf(FenixMenuItem.FindInPage), preview[2].items)
+        assertEquals(listOf(FenixMenuItem.Settings), preview[3].items)
+        assertEquals(
+            listOf(FenixMenuItem.Print, FenixMenuItem.More(listOf(FenixMenuItem.OpenInApp))),
+            preview[6].items,
+        )
+        assertEquals(listOf(FenixMenuItem.Extensions), preview.last().items)
+        assertEquals(listOf("library", "account", "tools"), original.map { it.id })
+        assertEquals(
+            listOf(FenixMenuItem.Print, FenixMenuItem.More(listOf(FenixMenuItem.Extensions, FenixMenuItem.OpenInApp))),
+            original.last().items,
+        )
+        assertFalse(arfoxMenuLayoutForAccessPoint(original, MenuAccessPoint.Home).any { it.id == ARFOX_MENU_NAV })
+        assertTrue(arfoxMenuLayoutForAccessPoint(original, MenuAccessPoint.External) === original)
+    }
+
+    @Test
     fun pageAndReaderEligibilityAreConservative() {
         val web = "https://example.invalid/article"
         assertEquals(web, arfoxPageUrl(web))

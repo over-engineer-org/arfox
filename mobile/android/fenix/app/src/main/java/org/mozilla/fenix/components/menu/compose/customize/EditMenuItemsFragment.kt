@@ -73,7 +73,10 @@ class EditMenuItemsFragment : Fragment(), UserInteractionHandler, SystemInsetsPa
         savedInstanceState: Bundle?,
     ): View = content {
         FirefoxTheme {
-            EditMenuItemsContent(store = store)
+            EditMenuItemsContent(
+                store = store,
+                fixedControlsNotice = getString(R.string.arfox_edit_menu_fixed_controls),
+            )
         }
     }
 

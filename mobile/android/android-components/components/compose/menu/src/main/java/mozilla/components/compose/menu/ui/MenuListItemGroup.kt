@@ -100,6 +100,7 @@ internal fun ListMenuItemsGroup(
                         badge = it.badge,
                         actionButtonText = it.actionButtonText,
                         state = it.state,
+                        collapseTitle = it.collapseTitle,
                     )
 
                 is BannerMenuItem ->
