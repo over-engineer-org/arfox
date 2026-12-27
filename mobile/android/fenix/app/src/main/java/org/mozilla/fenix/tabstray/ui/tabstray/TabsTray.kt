@@ -52,6 +52,7 @@ import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
 import org.mozilla.fenix.tabstray.telemetry.OnTabClose
 import org.mozilla.fenix.tabstray.telemetry.TabCloseType
 import org.mozilla.fenix.tabstray.ui.banner.TabsTrayBanner
+import org.mozilla.fenix.tabstray.ui.fab.TabDeckOverflow
 import org.mozilla.fenix.tabstray.ui.fab.TabManagerFloatingToolbar
 import org.mozilla.fenix.tabstray.ui.syncedtabs.OnTabClick as OnSyncedTabClick
 import org.mozilla.fenix.tabstray.ui.syncedtabs.OnTabCloseClick as OnSyncedTabClose
@@ -86,7 +87,8 @@ import org.mozilla.fenix.theme.FirefoxTheme
  * @param onSyncedTabClose Invoked when the user clicks on a synced tab's close button.
  * @param onSignInClick Invoked when an unauthenticated user clicks to sign-in.
  * @param onShareSelectedTabsClick Invoked when the user clicks on the share button from the multi select banner.
- * @param onTabSettingsClick Invoked when the user clicks on the tab settings banner menu item.
+ * @param onTabSettingsClick Invoked for native tab-specific settings.
+ * @param onBrowserSettingsClick Invoked for the global browser Settings destination.
  * @param onRecentlyClosedClick Invoked when the user clicks on the recently closed banner menu item.
  * @param onAccountSettingsClick Invoked when the user clicks on the account settings banner menu item.
  * @param onDeleteAllTabsClick Invoked when the user clicks on the close all tabs banner menu item.
@@ -136,6 +138,7 @@ fun TabsTray(
     onSignInClick: () -> Unit,
     onShareSelectedTabsClick: () -> Unit,
     onTabSettingsClick: () -> Unit,
+    onBrowserSettingsClick: () -> Unit,
     onRecentlyClosedClick: () -> Unit,
     onAccountSettingsClick: () -> Unit,
     onDeleteAllTabsClick: () -> Unit,
@@ -212,19 +215,27 @@ fun TabsTray(
                     onTabsTrayPbmLockedDismiss = onTabsTrayPbmLockedDismiss,
                     onTabAutoCloseBannerDismiss = onTabAutoCloseBannerDismiss,
                     onTabAutoCloseBannerShown = onTabAutoCloseBannerShown,
+                    headerAction = {
+                        TabDeckOverflow(
+                            state = state,
+                            onAction = onAction,
+                            onTabSettingsClick = onTabSettingsClick,
+                            onBrowserSettingsClick = onBrowserSettingsClick,
+                            onRecentlyClosedClick = onRecentlyClosedClick,
+                            onAccountSettingsClick = onAccountSettingsClick,
+                            onDeleteAllTabsClick = onDeleteAllTabsClick,
+                        )
+                    },
                 )
             },
             floatingActionButton = {
                 TabManagerFloatingToolbar(
                     state = state,
                     onAction = onAction,
+                    onTabPageClick = onTabPageClick,
                     onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
                     onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
                     onSyncedTabsFabClicked = onSyncedTabsFabClicked,
-                    onTabSettingsClick = onTabSettingsClick,
-                    onRecentlyClosedClick = onRecentlyClosedClick,
-                    onAccountSettingsClick = onAccountSettingsClick,
-                    onDeleteAllTabsClick = onDeleteAllTabsClick,
                 )
             },
             floatingActionButtonPosition = FabPosition.Center,
@@ -451,6 +462,7 @@ private fun TabsTrayPreview(
             onSignInClick = {},
             onShareSelectedTabsClick = {},
             onTabSettingsClick = {},
+            onBrowserSettingsClick = {},
             onRecentlyClosedClick = {},
             onAccountSettingsClick = {},
             onDeleteAllTabsClick = {},

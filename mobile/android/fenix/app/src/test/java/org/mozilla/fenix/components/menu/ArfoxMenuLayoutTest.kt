@@ -26,13 +26,16 @@ class ArfoxMenuLayoutTest {
             section("account", FenixMenuItem.Settings),
         )
         val result = arfoxMenuLayout(original, browser = true)
-        assertEquals(listOf(ARFOX_MENU_NAV, ARFOX_MENU_ACTIONS, ARFOX_MENU_FIND), result.take(3).map { it.id })
+        assertEquals(listOf(ARFOX_MENU_NAV, ARFOX_MENU_ACTIONS, ARFOX_MENU_FIND, ARFOX_MENU_SETTINGS), result.take(4).map { it.id })
         assertEquals(listOf(FenixMenuItem.Back, FenixMenuItem.Forward, FenixMenuItem.Bookmark, FenixMenuItem.Refresh), result.first().items)
         assertTrue(result.first().isSticky)
         assertFalse(result.first().showTitles)
         assertEquals(listOf(FenixMenuItem.ArfoxReaderView, FenixMenuItem.ArfoxCopyLink, FenixMenuItem.Share), result[1].items)
         assertEquals(MenuPresentationMode.Grid, result[1].presentationMode)
         assertEquals(listOf(FenixMenuItem.FindInPage), result[2].items)
+        assertEquals(listOf(FenixMenuItem.Settings), result[3].items)
+        assertEquals(MenuPresentationMode.Row, result[3].presentationMode)
+        assertFalse(result[3].isSticky)
         assertEquals("promo", result.last().id)
     }
 
@@ -40,28 +43,62 @@ class ArfoxMenuLayoutTest {
     fun extensionAndOtherNativeActionsArePreservedWithoutDuplicates() {
         val result = arfoxMenuLayout(
             listOf(
-                section("tools", FenixMenuItem.FindInPage, FenixMenuItem.More(listOf(FenixMenuItem.Extensions, FenixMenuItem.Print, FenixMenuItem.OpenInApp))),
+                section(
+                    "tools",
+                    FenixMenuItem.FindInPage,
+                    FenixMenuItem.More(listOf(FenixMenuItem.Extensions, FenixMenuItem.Print, FenixMenuItem.Settings, FenixMenuItem.OpenInApp)),
+                ),
                 section("library", FenixMenuItem.Bookmarks, FenixMenuItem.Downloads),
-                section("accounts", FenixMenuItem.Settings),
+                section("accounts", FenixMenuItem.MozillaAccount, FenixMenuItem.Settings),
             ),
             browser = true,
         )
         assertEquals(listOf(FenixMenuItem.Extensions), result.single { it.id == ARFOX_MENU_EXTENSIONS }.items)
         assertEquals(listOf(FenixMenuItem.More(listOf(FenixMenuItem.Print, FenixMenuItem.OpenInApp))), result.single { it.id == "tools" }.items)
         assertEquals(listOf(FenixMenuItem.Bookmarks, FenixMenuItem.Downloads), result.single { it.id == "library" }.items)
-        assertEquals(listOf(FenixMenuItem.Settings), result.single { it.id == "accounts" }.items)
+        assertEquals(listOf(FenixMenuItem.MozillaAccount), result.single { it.id == "accounts" }.items)
+        assertEquals(1, result.sumOf { it.items.count { item -> item == FenixMenuItem.Settings } })
         assertEquals(1, result.sumOf { it.items.count { item -> item == FenixMenuItem.FindInPage } })
         assertEquals(1, result.sumOf { it.items.count { item -> item == FenixMenuItem.Share } })
         assertEquals(1, result.sumOf { it.items.count { item -> item == FenixMenuItem.Extensions } })
     }
 
     @Test
-    fun homeKeepsTheThreeTilesAndFindButNoFakePageNavigation() {
-        val result = arfoxMenuLayout(listOf(section("ext", FenixMenuItem.Extensions), section("library", FenixMenuItem.History)), browser = false)
-        assertEquals(listOf(ARFOX_MENU_ACTIONS, ARFOX_MENU_FIND), result.take(2).map { it.id })
+    fun homeKeepsThreeTilesAndFindWithGlobalSettingsEvenWhenOriginalSettingsIsMissing() {
+        val result = arfoxMenuLayout(
+            listOf(
+                section("ext", FenixMenuItem.Extensions),
+                section("library", FenixMenuItem.History),
+                section("accounts", FenixMenuItem.MozillaAccount, FenixMenuItem.CustomizeHomepage),
+            ),
+            browser = false,
+        )
+        assertEquals(listOf(ARFOX_MENU_ACTIONS, ARFOX_MENU_FIND, ARFOX_MENU_SETTINGS), result.take(3).map { it.id })
         assertFalse(result.any { it.id == ARFOX_MENU_NAV })
+        assertEquals(listOf(FenixMenuItem.ArfoxReaderView, FenixMenuItem.ArfoxCopyLink, FenixMenuItem.Share), result[0].items)
+        assertEquals(listOf(FenixMenuItem.FindInPage), result[1].items)
+        assertEquals(listOf(FenixMenuItem.Settings), result[2].items)
+        assertEquals(MenuPresentationMode.Row, result[2].presentationMode)
         assertEquals(listOf(FenixMenuItem.History), result.single { it.id == "library" }.items)
+        assertEquals(listOf(FenixMenuItem.MozillaAccount, FenixMenuItem.CustomizeHomepage), result.single { it.id == "accounts" }.items)
         assertEquals(1, result.sumOf { it.items.count { item -> item == FenixMenuItem.Extensions } })
+        assertEquals(1, result.sumOf { it.items.count { item -> item == FenixMenuItem.Settings } })
+    }
+
+    @Test
+    fun globalSettingsCannotBeBuriedByReorderedCustomSections() {
+        val original = listOf(
+            section("library", FenixMenuItem.History),
+            section("account", FenixMenuItem.MozillaAccount, FenixMenuItem.Settings),
+            section("tools", FenixMenuItem.Print),
+        )
+        listOf(true, false).forEach { browser ->
+            val result = arfoxMenuLayout(original, browser)
+            val findIndex = result.indexOfFirst { it.id == ARFOX_MENU_FIND }
+            assertEquals(ARFOX_MENU_SETTINGS, result[findIndex + 1].id)
+            assertEquals(listOf("library", "account", "tools"), result.filter { it.id in original.map { section -> section.id } }.map { it.id })
+            assertEquals(listOf(FenixMenuItem.MozillaAccount), result.single { it.id == "account" }.items)
+        }
     }
 
     @Test

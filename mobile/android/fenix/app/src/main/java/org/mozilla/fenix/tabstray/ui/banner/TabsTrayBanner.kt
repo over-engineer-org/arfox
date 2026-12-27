@@ -6,6 +6,7 @@ package org.mozilla.fenix.tabstray.ui.banner
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -39,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +82,7 @@ private val RowHeight = 48.dp
  * Top-level UI for displaying the banner in [TabsTray].
  *
  * @param showPageNavigation Whether this banner owns the deck destinations (compact layout).
+ * @param headerAction The native overflow action, placed alongside the current page title.
  * @param state The current snapshot of [TabsTrayState].
  * @param onAction Invoked to pass upwards a [TabsTrayAction] in response to a UI event.
  * @param onTabPageIndicatorClicked Invoked when the user clicks on a tab page indicator.
@@ -109,6 +113,7 @@ fun TabsTrayBanner(
     onTabAutoCloseBannerDismiss: () -> Unit,
     onTabAutoCloseBannerShown: () -> Unit,
     showPageNavigation: Boolean = true,
+    headerAction: @Composable () -> Unit = {},
 ) {
     val isInMultiSelectMode by
         remember(state.mode) {
@@ -154,24 +159,21 @@ fun TabsTrayBanner(
                 onMakeSelectedTabsInactive = onForceSelectedTabsAsInactiveClick,
                 onAddToTabGroup = { onAction(TabGroupAction.AddToTabGroup) },
             )
-        } else if (showPageNavigation) {
-            Text(
-                text = stringResource(R.string.arfox_tab_deck_title),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                style = FirefoxTheme.typography.headline6,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            TabPageBanner(
-                selectedPage = state.selectedPage,
-                normalTabCount = state.normalTabsState.tabCount,
-                privateTabCount = state.privateBrowsing.tabs.size.takeUnless { state.privateBrowsing.isLocked },
-                shouldShowTabGroupsPage = state.config.tabGroupsEnabled,
-                tabGroupCount = state.tabGroupState.groups.size,
-                shouldShowTabGroupBadge = state.shouldShowTabGroupBadge,
-                syncedTabCount = syncedTabCount,
-                onTabPageIndicatorClicked = onTabPageIndicatorClicked,
-                hasTabDataLoaded = state.hasTabDataLoaded,
-            )
+        } else {
+            TabDeckHeader(state.selectedPage, headerAction)
+            if (showPageNavigation) {
+                TabPageBanner(
+                    selectedPage = state.selectedPage,
+                    normalTabCount = state.normalTabsState.tabCount,
+                    privateTabCount = state.privateBrowsing.tabs.size.takeUnless { state.privateBrowsing.isLocked },
+                    shouldShowTabGroupsPage = state.config.tabGroupsEnabled,
+                    tabGroupCount = state.tabGroupState.groups.size,
+                    shouldShowTabGroupBadge = state.shouldShowTabGroupBadge,
+                    syncedTabCount = syncedTabCount,
+                    onTabPageIndicatorClicked = onTabPageIndicatorClicked,
+                    hasTabDataLoaded = state.hasTabDataLoaded,
+                )
+            }
         }
 
         when {
@@ -217,6 +219,31 @@ fun TabsTrayBanner(
     }
 }
 
+/** Visible title and independently reachable menu; used in both compact and rail layouts. */
+@Composable
+internal fun TabDeckHeader(page: Page, headerAction: @Composable () -> Unit) {
+    val title = when (page) {
+        Page.NormalTabs -> R.string.arfox_tab_deck_title
+        Page.PrivateTabs -> R.string.content_description_private_browsing
+        Page.TabGroups -> R.string.arfox_tab_groups
+        Page.SyncedTabs -> R.string.arfox_tab_synced
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .padding(start = 20.dp, end = 12.dp)
+            .testTag("ARFOX_TRAY_HEADER"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(title),
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        headerAction()
+    }
+}
+
 /**
  * Banner displayed when in [Mode.Normal].
  *
@@ -250,7 +277,11 @@ private fun TabPageBanner(
             shouldShowTabGroupsPage = shouldShowTabGroupsPage,
         )
 
-    Surface(color = ardiaPanelColor()) {
+    Surface(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = ardiaPanelColor(),
+    ) {
         PrimaryTabRow(
             selectedTabIndex = selectedTabIndex,
             modifier = Modifier.fillMaxWidth().windowInsetsPadding(insets = TopAppBarDefaults.windowInsets),
@@ -389,7 +420,7 @@ private fun BannerTab(
         onClick = onClick,
         modifier =
             Modifier.testTag(testTag).semantics { this.contentDescription = contentDescription }
-                .heightIn(min = 64.dp).padding(vertical = 8.dp),
+                .heightIn(min = 56.dp).padding(vertical = 6.dp),
         selectedContentColor = MaterialTheme.colorScheme.onSurface,
         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {

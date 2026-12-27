@@ -132,6 +132,7 @@ import org.mozilla.fenix.tabstray.ui.tabitems.tabGridColumnCount
 import org.mozilla.fenix.tabstray.ui.tabitems.tabGroupEntranceAnimation
 import org.mozilla.fenix.tabstray.ui.tabitems.tabItemGroupListInteractionAnimation
 import org.mozilla.fenix.tabstray.ui.tabitems.tabListItemShapeStyling
+import org.mozilla.fenix.tabstray.ui.tabstray.LocalArfoxTabManagerInsetsConsumed
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.trackingprotection.TrackersBlockedCard
 
@@ -558,7 +559,12 @@ private fun ReorderableTabGrid(
     val gridState = rememberLazyGridState()
     val tabGridBottomPadding = dimensionResource(id = R.dimen.tab_tray_grid_bottom_padding)
     val spacing = FirefoxTheme.layout.space.static200
-    val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarPadding = if (LocalArfoxTabManagerInsetsConsumed.current) {
+        // The fullscreen deck viewport already excludes the navigation bar.
+        0.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    }
 
     TabLayoutScrollHelper(
         state = gridState,
@@ -694,7 +700,12 @@ private fun InteractableTabGrid(
     val gridState = rememberLazyGridState()
     val tabGridBottomPadding = dimensionResource(id = R.dimen.tab_tray_grid_bottom_padding)
     val spacing = FirefoxTheme.layout.space.static200
-    val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarPadding = if (LocalArfoxTabManagerInsetsConsumed.current) {
+        // The fullscreen deck viewport already excludes the navigation bar.
+        0.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    }
 
     TabLayoutScrollHelper(
         state = gridState,

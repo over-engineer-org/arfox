@@ -117,13 +117,44 @@ jobs:
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: ./mach gradle fenix:assembleDebug
 
+      # Preserve the already-built pinned APK before a runner interruption in the hard test gate.
+      # This short-lived diagnostic artifact is intentionally not the canonical test-passed artifact.
+      - name: Record configured Android tools before tests
+        if: env.ARFOX_STABLE_RUN != 'true'
+        working-directory: mozilla-central
+        run: |
+          ./mach environment --format=json --verbose --output "$RUNNER_TEMP/arfox-mach-environment.json"
+
+      - name: Verify test-pending APK identity and provenance
+        if: env.ARFOX_STABLE_RUN != 'true'
+        id: pending_apk_provenance
+        run: |
+          python3 fork/tools/ci/build_provenance.py \
+            --source mozilla-central --fork fork \
+            --mach-environment "$RUNNER_TEMP/arfox-mach-environment.json" \
+            --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output test-pending-build-provenance.json \
+            --github-output "$GITHUB_OUTPUT"
+          cp test-pending-build-provenance.json "$RUNNER_TEMP/arfox-test-pending-provenance.json"
+
+      - name: Upload test-pending APK (diagnostics only)
+        if: env.ARFOX_STABLE_RUN != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
+        with:
+          name: ${{ env.ARFOX_APK_ARTIFACT_NAME }}-test-pending
+          path: |
+            ${{ steps.pending_apk_provenance.outputs.apk_path }}
+            test-pending-build-provenance.json
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Run focused Arfox JVM regression tests
         working-directory: mozilla-central
         env:
           MOZ_GRADLE_MAX_HEAP: 3g
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: |
-          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest' --tests '*ArfoxToolbarPositionTest' --tests '*ArfoxMenuContextTest' --tests '*ArfoxMenuLayoutTest' --tests '*FenixMenuItemTest' --tests '*MenuItemProvidersFactoryTest'
+          ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest' --tests '*ArfoxToolbarPositionTest' --tests '*ArfoxMenuContextTest' --tests '*ArfoxMenuLayoutTest' --tests '*FenixMenuItemTest' --tests '*MenuItemProvidersFactoryTest' --tests '*SettingsMenuItemProviderTest' --tests '*ArfoxTabManagerSafeFrameTest' --tests '*TabManagerFloatingToolbarTest' --tests '*TabManagementFragmentTest' --tests '*TabLayoutTest'
           ./mach gradle :components:browser-thumbnails:testDebugUnitTest --tests '*OwnedThumbnailRequestTest'
           ./mach gradle :components:compose-browser-toolbar:testDebugUnitTest --tests '*ArfoxBottomDock*Test' --tests '*ArfoxActiveBrowsingTrayCompositionTest' --tests '*ArfoxBrowsingTrayGeometryTest'
           ./mach gradle :components:compose-menu:testDebugUnitTest --tests '*MenuTest'
@@ -141,6 +172,21 @@ jobs:
             --mach-environment "$RUNNER_TEMP/arfox-mach-environment.json" \
             --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output build-provenance.json \
             --github-output "$GITHUB_OUTPUT"
+          if [ "$ARFOX_STABLE_RUN" != "true" ]; then
+            python3 - "$RUNNER_TEMP/arfox-test-pending-provenance.json" build-provenance.json <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          pending, final = (json.loads(Path(path).read_text()) for path in sys.argv[1:])
+          identity_keys = ("kind", "fork_commit", "overlay_base", "upstream_commit", "expected_native_abi")
+          if any(pending[key] != final[key] for key in identity_keys):
+              raise SystemExit("Test-pending and final build source identities differ")
+          if len(pending["files"]) != 1 or pending["files"] != final["files"]:
+              raise SystemExit("Test-pending and final APK identities differ")
+          print("Post-test APK identity matches the verified pre-test checkpoint")
+          PY
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
@@ -149,6 +195,7 @@ jobs:
           path: |
             ${{ steps.apk_provenance.outputs.apk_path }}
             build-provenance.json
+          compression-level: 0
           if-no-files-found: error
 
       - name: Upload reviewed stable overlay candidate

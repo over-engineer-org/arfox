@@ -23,17 +23,20 @@ import org.mozilla.fenix.components.menu.store.MenuAction
 
 class SettingsMenuItemProviderTest {
     @Test
-    fun `WHEN providing the item THEN offer opening the application settings`() {
-        val provider = SettingsMenuItemProvider(target = MenuTarget.BrowserTab)
+    fun `GIVEN main Browser or Home menu WHEN providing the item THEN offer global Browser settings`() {
+        listOf(MenuTarget.BrowserTab, MenuTarget.Home).forEach { target ->
+            val provider = SettingsMenuItemProvider(target = target)
 
-        assertEquals(
-            StandardMenuItem(
-                title = MenuItemTitle(Text.Resource(R.string.browser_menu_settings)),
-                icon = MenuItemIconRes(iconsR.drawable.mozac_ic_settings_24),
-                onClickEvent = MenuAction.Navigate.Settings,
-            ),
-            provider.itemsFlow.value.single(),
-        )
+            assertEquals(
+                StandardMenuItem(
+                    title = MenuItemTitle(Text.Resource(R.string.arfox_menu_browser_settings)),
+                    icon = MenuItemIconRes(iconsR.drawable.mozac_ic_settings_24),
+                    onClickEvent = MenuAction.Navigate.Settings,
+                ),
+                provider.itemsFlow.value.single(),
+            )
+            assertTrue(provider.handles(MenuAction.Navigate.Settings))
+        }
     }
 
     @Test
@@ -52,12 +55,31 @@ class SettingsMenuItemProviderTest {
     }
 
     @Test
-    fun `WHEN clicking the item THEN show the settings in place of the menu`() {
-        val menu = FakeMenuHost()
+    fun `GIVEN Home or Browser menu WHEN clicking settings THEN navigate to the same global destination`() {
+        listOf(MenuTarget.Home, MenuTarget.BrowserTab).forEach { target ->
+            val menu = FakeMenuHost()
+            val provider = SettingsMenuItemProvider(target = target)
 
-        SettingsMenuItemProvider(target = MenuTarget.BrowserTab).onEvent(MenuAction.Navigate.Settings, menu)
+            provider.onEvent(MenuAction.Navigate.Settings, menu)
 
-        assertEquals(NavGraphDirections.actionGlobalSettingsFragment(), menu.directions)
+            assertEquals(NavGraphDirections.actionGlobalSettingsFragment(), menu.directions)
+        }
+    }
+
+    @Test
+    fun `GIVEN preview or external target WHEN providing settings THEN preserve native labels and routing behavior`() {
+        val preview = SettingsMenuItemProvider(target = MenuTarget.Preview)
+        val customTab = SettingsMenuItemProvider(target = MenuTarget.CustomTab("external"))
+        val expected = StandardMenuItem(
+            title = MenuItemTitle(Text.Resource(R.string.browser_menu_settings)),
+            icon = MenuItemIconRes(iconsR.drawable.mozac_ic_settings_24),
+            onClickEvent = MenuAction.Navigate.Settings,
+        )
+
+        assertEquals(expected, preview.itemsFlow.value.single())
+        assertFalse(preview.handles(MenuAction.Navigate.Settings))
+        assertEquals(expected, customTab.itemsFlow.value.single())
+        assertTrue(customTab.handles(MenuAction.Navigate.Settings))
     }
 
     @Test

@@ -7,20 +7,14 @@ package org.mozilla.fenix.tabstray.ui.tabstray
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -63,7 +57,7 @@ internal fun ArfoxDeckFrame(
     modifier: Modifier = Modifier,
     content: @Composable (Boolean) -> Unit,
 ) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    ArfoxTabManagerSafeFrame(modifier = modifier) {
         val showRail = supportsDeckRail(maxWidth, maxHeight, LocalDensity.current.fontScale) && state.mode is TabsTrayState.Mode.Normal
         Row(Modifier.fillMaxSize()) {
             if (showRail) {
@@ -86,9 +80,6 @@ private fun DeckRail(state: TabsTrayState, onPage: (Page) -> Unit) {
         modifier = Modifier
             .fillMaxHeight()
             .background(colors.surfaceContainerLow)
-            .windowInsetsPadding(
-                WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)
-            )
             .width(176.dp)
             .verticalScroll(rememberScrollState())
             .padding(12.dp)

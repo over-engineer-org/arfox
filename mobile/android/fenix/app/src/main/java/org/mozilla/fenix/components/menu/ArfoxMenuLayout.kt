@@ -12,6 +12,7 @@ import org.mozilla.fenix.components.menu.configuration.MenuSectionConfiguration
 internal const val ARFOX_MENU_NAV = "arfox_header_navigation"
 internal const val ARFOX_MENU_ACTIONS = "arfox_primary_page_actions"
 internal const val ARFOX_MENU_FIND = "arfox_find"
+internal const val ARFOX_MENU_SETTINGS = "arfox_browser_settings"
 internal const val ARFOX_MENU_EXTENSIONS = "arfox_extensions"
 
 /**
@@ -24,7 +25,7 @@ internal fun arfoxMenuLayout(
 ): List<MenuSectionConfiguration> {
     val tiles = listOf(FenixMenuItem.ArfoxReaderView, FenixMenuItem.ArfoxCopyLink, FenixMenuItem.Share)
     val nav = listOf(FenixMenuItem.Back, FenixMenuItem.Forward, FenixMenuItem.Bookmark, FenixMenuItem.Refresh)
-    val relocated = (tiles + FenixMenuItem.FindInPage + nav + FenixMenuItem.Extensions).toSet()
+    val relocated = (tiles + FenixMenuItem.FindInPage + FenixMenuItem.Settings + nav + FenixMenuItem.Extensions).toSet()
 
     fun retain(item: FenixMenuItem): FenixMenuItem? = when {
         item in relocated -> null
@@ -33,7 +34,7 @@ internal fun arfoxMenuLayout(
         else -> item
     }
 
-    // Keep native feature controls and user ordering below the fixed three actions.
+    // Keep native feature controls and user ordering below the fixed page actions and global Settings row.
     // Promotional content may stay accessible farther down rather than occupying the action header.
     val cleaned = original.mapNotNull { section ->
         val items = section.items.mapNotNull(::retain)
@@ -57,6 +58,13 @@ internal fun arfoxMenuLayout(
         presentationMode = MenuPresentationMode.Row,
         items = listOf(FenixMenuItem.FindInPage),
     )
+    // Global browser settings is not a site action: keep it reachable even without a selected page.
+    // Reuse the native Settings provider and remove old occurrences (including any stale customization).
+    val settings = MenuSectionConfiguration(
+        id = ARFOX_MENU_SETTINGS,
+        presentationMode = MenuPresentationMode.Row,
+        items = listOf(FenixMenuItem.Settings),
+    )
     val top = if (browser) listOf(
         MenuSectionConfiguration(
             id = ARFOX_MENU_NAV,
@@ -67,7 +75,7 @@ internal fun arfoxMenuLayout(
         )
     ) else emptyList()
 
-    return top + primary + find + lower + extensions + promos
+    return top + primary + find + settings + lower + extensions + promos
 }
 
 /** Page controls are visible, but never operable against a home screen or absent tab. */

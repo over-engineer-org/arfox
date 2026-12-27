@@ -15,6 +15,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import mozilla.components.ExperimentalAndroidComponentsApi
 import mozilla.components.browser.state.store.BrowserStore
+import mozilla.components.compose.menu.data.MenuItemsGroup
 import mozilla.components.feature.ipprotection.store.IPProtectionStore
 import mozilla.components.feature.ipprotection.store.state.EligibilityStatus
 import mozilla.components.feature.ipprotection.store.state.IPProtectionState
@@ -24,6 +25,7 @@ import mozilla.components.support.test.robolectric.testContext
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.addons.ExtensionsMenuItemProvider
 import org.mozilla.fenix.bookmarks.BookmarkMenuItemProvider
 import org.mozilla.fenix.bookmarks.BookmarksScreenMenuItemProvider
@@ -45,10 +47,13 @@ import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.FindInPageMenuItemProvider
 import org.mozilla.fenix.components.accounts.MozillaAccountMenuItemProvider
 import org.mozilla.fenix.components.appstate.AppState
+import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem
 import org.mozilla.fenix.components.menu.configuration.HomeMenuConfiguration
+import org.mozilla.fenix.components.menu.fake.FakeMenuHost
 import org.mozilla.fenix.components.menu.fake.allMenuItems
 import org.mozilla.fenix.components.menu.fake.reachableEvents
+import org.mozilla.fenix.components.menu.store.MenuAction
 import org.mozilla.fenix.customtabs.CustomTabAppMenuItemProvider
 import org.mozilla.fenix.downloads.DownloadsMenuItemProvider
 import org.mozilla.fenix.home.CustomizeHomepageMenuItemProvider
@@ -131,6 +136,34 @@ class MenuItemProvidersFactoryTest {
             .forEach { event ->
                 assertEquals(1, registry.providers.values.count { it.handles(event) }, "Handlers of $event")
             }
+    }
+
+    @Test
+    fun `GIVEN no selected page WHEN building either main ARFOX menu THEN show one native global settings row`() {
+        listOf(BrowsingMode.Normal, BrowsingMode.Private).forEach { mode ->
+            listOf(MenuAccessPoint.Browser, MenuAccessPoint.Home).forEach { accessPoint ->
+                val browser = accessPoint == MenuAccessPoint.Browser
+                val target = if (browser) MenuTarget.BrowserTab else MenuTarget.Home
+                val original = if (browser) {
+                    BrowserMenuConfiguration.sections(isToolbarAtBottom = true, isExpandedToolbarEnabled = false)
+                } else {
+                    HomeMenuConfiguration.sections()
+                }
+                val factory = createFactory(accessPoint = accessPoint, target = target, appStore = AppStore(AppState(mode = mode)))
+                val registry = MenuItemsRegistry(arfoxMenuLayout(original, browser), factory::buildProviderFor)
+                val provider = registry[FenixMenuItem.Settings]
+                val shown = MenuBuilder(registry).currentMenuStructure.single { it.id == ARFOX_MENU_SETTINGS }
+
+                assertTrue(provider is SettingsMenuItemProvider)
+                assertTrue(shown is MenuItemsGroup.Row)
+                assertEquals(provider.itemsFlow.value, shown.items)
+                assertEquals(1, registry.providers.values.count { it.handles(MenuAction.Navigate.Settings) })
+
+                val menu = FakeMenuHost()
+                assertTrue(MenuItemEventRouter(registry, menu).route(MenuAction.Navigate.Settings))
+                assertEquals(NavGraphDirections.actionGlobalSettingsFragment(), menu.directions)
+            }
+        }
     }
 
     @Test

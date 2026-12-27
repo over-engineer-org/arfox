@@ -11,18 +11,16 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButtonDefaults as M3FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,9 +34,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
@@ -64,21 +67,20 @@ import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 import org.mozilla.fenix.tabstray.redux.store.TabsTrayStore
 import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
+import org.mozilla.fenix.tabstray.ui.banner.TabDeckHeader
 import org.mozilla.fenix.theme.FirefoxTheme
 
 /**
- * Floating Toolbar for the Tab Manager.
+ * Floating toolbar: switch local browsing modes, open native tab search, and
+ * add a tab (or invoke the native group/sync action on those pages).
  *
- * @param state The current snapshot of [TabsTrayState].
- * @param modifier The [Modifier] to be applied to this FAB.
- * @param onAction Invoked to pass upwards a [TabsTrayAction] in response to a UI event.
- * @param onOpenNewNormalTabClicked Invoked when the fab is clicked in [Page.NormalTabs].
- * @param onOpenNewPrivateTabClicked Invoked when the fab is clicked in [Page.PrivateTabs].
- * @param onSyncedTabsFabClicked Invoked when the fab is clicked in [Page.SyncedTabs].
- * @param onTabSettingsClick Invoked when the user clicks on the tab settings banner menu item.
- * @param onRecentlyClosedClick Invoked when the user clicks on the recently closed banner menu item.
- * @param onAccountSettingsClick Invoked when the user clicks on the account settings banner menu item.
- * @param onDeleteAllTabsClick Invoked when the user clicks on the close all tabs banner menu item.
+ * @param state The current tab tray state.
+ * @param modifier Modifier for the toolbar.
+ * @param onAction Invoked to pass upwards a [TabsTrayAction].
+ * @param onTabPageClick The same native page-selection path as the header tabs.
+ * @param onOpenNewNormalTabClicked Invoked for a new normal tab.
+ * @param onOpenNewPrivateTabClicked Invoked for a new private tab.
+ * @param onSyncedTabsFabClicked Invoked for the synced-tabs refresh action.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -86,13 +88,10 @@ internal fun TabManagerFloatingToolbar(
     state: TabsTrayState,
     modifier: Modifier = Modifier,
     onAction: (TabsTrayAction) -> Unit,
+    onTabPageClick: (Page) -> Unit,
     onOpenNewNormalTabClicked: () -> Unit,
     onOpenNewPrivateTabClicked: () -> Unit,
     onSyncedTabsFabClicked: () -> Unit,
-    onTabSettingsClick: () -> Unit,
-    onRecentlyClosedClick: () -> Unit,
-    onAccountSettingsClick: () -> Unit,
-    onDeleteAllTabsClick: () -> Unit,
 ) {
     AnimatedVisibility(
         visible = state.isFloatingToolbarVisible,
@@ -101,94 +100,109 @@ internal fun TabManagerFloatingToolbar(
         exit = fadeOut(tween(ArdiaTokens.Motion.HOVER_OUT_MS, easing = ArdiaTokens.Motion.easeInOut)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = FirefoxTheme.layout.space.static200),
+            modifier = Modifier.widthIn(max = 440.dp).fillMaxWidth()
+                .padding(horizontal = FirefoxTheme.layout.space.static200),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(iconsR.drawable.mozac_ic_private_mode_24),
-                contentDescription = stringResource(R.string.home_screen_shortcut_open_new_private_tab_2),
-                modifier = Modifier
-                    .padding(end = 8.dp)
-                    .clickable {
-                        val next = if (state.selectedPage == Page.PrivateTabs) {
-                            Page.NormalTabs
-                        } else {
-                            Page.PrivateTabs
-                        }
-                        onAction(TabsTrayAction.PageSelected(next))
-                    },
-                tint = if (state.selectedPage == Page.PrivateTabs) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-            )
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterStart,
+            val isPrivate = state.selectedPage == Page.PrivateTabs
+            Surface(
+                shape = CircleShape,
+                color = ardiaPanelColor(),
+                border = BorderStroke(1.dp, ardiaPanelBorderColor()),
             ) {
-                if (state.selectedPage != Page.TabGroups) {
-                    FloatingToolbarActions(
-                        state = state,
-                        onMenuShown = {
-                            onAction(TabsTrayAction.ThreeDotMenuShown)
-                        },
-                        onEnterMultiselectModeClick = {
-                            onAction(TabsTrayAction.EnterSelectMode)
-                        },
-                        onSelectAllTabsClick = {
-                            onAction(TabsTrayAction.SelectAllNormalTabs)
-                        },
-                        onTabSettingsClick = onTabSettingsClick,
-                        onRecentlyClosedClick = onRecentlyClosedClick,
-                        onNewTabGroupClick = {
-                            onAction(TabGroupAction.NewTabGroupMenuClicked)
-                        },
-                        onAccountSettingsClick = onAccountSettingsClick,
-                        onDeleteAllTabsClick = onDeleteAllTabsClick,
-                        onSearchClicked = {
-                            onAction(TabsTrayAction.TabSearchClicked)
-                        },
+                IconButton(
+                    onClick = { onTabPageClick(if (isPrivate) Page.NormalTabs else Page.PrivateTabs) },
+                    contentDescription = stringResource(
+                        if (isPrivate) R.string.pbm_authentication_leave_private_tabs
+                        else R.string.content_description_private_browsing,
+                    ),
+                    modifier = Modifier.testTag("ARFOX_TRAY_PRIVATE_SWITCH"),
+                ) {
+                    Icon(
+                        painter = painterResource(iconsR.drawable.mozac_ic_private_mode_24),
+                        contentDescription = null,
+                        tint = if (isPrivate) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static100))
-
-            Box(
-                modifier = Modifier.weight(1f),
-                contentAlignment = Alignment.CenterEnd,
-            ) {
-                FloatingToolbarFAB(
-                    state = state,
-                    onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
-                    onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
-                    onSyncedTabsFabClicked = onSyncedTabsFabClicked,
-                    onTabGroupsFabClicked = {
-                        onAction(TabGroupAction.NewTabGroupFabClicked)
-                    },
-                )
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (state.selectedPage == Page.NormalTabs || state.selectedPage == Page.PrivateTabs) {
+                    TabDeckSearchButton(
+                        enabled = state.searchIconEnabled,
+                        onClick = { onAction(TabsTrayAction.TabSearchClicked) },
+                    )
+                }
             }
+
+            FloatingToolbarFAB(
+                state = state,
+                onOpenNewNormalTabClicked = onOpenNewNormalTabClicked,
+                onOpenNewPrivateTabClicked = onOpenNewPrivateTabClicked,
+                onSyncedTabsFabClicked = onSyncedTabsFabClicked,
+                onTabGroupsFabClicked = {
+                    onAction(TabGroupAction.NewTabGroupFabClicked)
+                },
+            )
         }
     }
 }
 
+@Composable
+private fun TabDeckSearchButton(enabled: Boolean, onClick: () -> Unit) {
+    val description = stringResource(R.string.tab_manager_open_tab_search)
+    val contentColor = MaterialTheme.colorScheme.onSurfaceVariant.let {
+        if (enabled) it else it.copy(alpha = 0.38f)
+    }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .testTag(TabsTrayTestTag.TAB_SEARCH_ICON)
+            .semantics { contentDescription = description },
+        shape = CircleShape,
+        color = ardiaPanelColor(),
+        contentColor = contentColor,
+        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(iconsR.drawable.mozac_ic_search_24), contentDescription = null)
+            Text(
+                text = stringResource(R.string.tab_search_hint),
+                modifier = Modifier.clearAndSetSemantics {},
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The top-right overflow reuses the native tab-manager callbacks and confirmation. */
 @Suppress("LongParameterList")
 @Composable
-private fun FloatingToolbarActions(
+internal fun TabDeckOverflow(
     state: TabsTrayState,
-    onMenuShown: () -> Unit,
-    onEnterMultiselectModeClick: () -> Unit,
-    onSelectAllTabsClick: () -> Unit,
+    onAction: (TabsTrayAction) -> Unit,
     onTabSettingsClick: () -> Unit,
+    onBrowserSettingsClick: () -> Unit,
     onRecentlyClosedClick: () -> Unit,
-    onNewTabGroupClick: () -> Unit,
     onAccountSettingsClick: () -> Unit,
     onDeleteAllTabsClick: () -> Unit,
-    onSearchClicked: () -> Unit,
 ) {
-    var showBottomAppBarMenu by remember { mutableStateOf(false) }
-    var showCloseAllTabsDialog by remember { mutableStateOf(false) }
+    if (state.mode !is TabsTrayState.Mode.Normal ||
+        (state.selectedPage == Page.PrivateTabs && state.privateBrowsing.isLocked) ||
+        (state.selectedPage == Page.TabGroups && !state.config.tabGroupsEnabled)
+    ) return
+
+    // A popup/dialog for one mode must never survive a page change and apply to the other.
+    var showMenu by remember(state.selectedPage) { mutableStateOf(false) }
+    var showCloseAllTabsDialog by remember(state.selectedPage) { mutableStateOf(false) }
 
     val menuItems =
         generateMenuItems(
@@ -198,62 +212,32 @@ private fun FloatingToolbarActions(
             homepageAsNewTabEnabled = state.config.homepageAsNewTabEnabled,
             onAccountSettingsClick = onAccountSettingsClick,
             onTabSettingsClick = onTabSettingsClick,
+            onBrowserSettingsClick = onBrowserSettingsClick,
             onRecentlyClosedClick = onRecentlyClosedClick,
-            onNewTabGroupClick = onNewTabGroupClick,
-            onEnterMultiselectModeClick = onEnterMultiselectModeClick,
-            onSelectAllTabsClick = onSelectAllTabsClick,
+            onNewTabGroupClick = { onAction(TabGroupAction.NewTabGroupMenuClicked) },
+            onEnterMultiselectModeClick = { onAction(TabsTrayAction.EnterSelectMode) },
+            onSelectAllTabsClick = { onAction(TabsTrayAction.SelectAllNormalTabs) },
             onDeleteAllTabsClick = { showCloseAllTabsDialog = true },
         )
 
-    Card(
-        modifier = Modifier.height(56.dp),
-        shape = CircleShape,
-        colors =
-            CardDefaults.cardColors(
-                containerColor = ardiaPanelColor(),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, ardiaPanelBorderColor()),
+    IconButton(
+        onClick = {
+            onAction(TabsTrayAction.ThreeDotMenuShown)
+            showMenu = true
+        },
+        contentDescription = stringResource(R.string.open_tabs_menu),
+        modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
     ) {
-        Row(
-            modifier = Modifier.padding(all = FirefoxTheme.layout.space.static100),
-            horizontalArrangement = Arrangement.spacedBy(FirefoxTheme.layout.space.static50),
-        ) {
-            if (state.searchIconVisible) {
-                IconButton(
-                    onClick = onSearchClicked,
-                    contentDescription = stringResource(id = R.string.tab_manager_open_tab_search),
-                    modifier = Modifier.testTag(TabsTrayTestTag.TAB_SEARCH_ICON),
-                    enabled = state.searchIconEnabled,
-                ) {
-                    Icon(
-                        painter = painterResource(iconsR.drawable.mozac_ic_search_24),
-                        contentDescription = null,
-                    )
-                }
-            }
-
-            IconButton(
-                onClick = {
-                    onMenuShown()
-                    showBottomAppBarMenu = true
-                },
-                contentDescription = stringResource(id = R.string.open_tabs_menu),
-                modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
-            ) {
-                Icon(
-                    painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
-                    contentDescription = null,
-                )
-
-                DropdownMenu(
-                    menuItems = menuItems,
-                    expanded = showBottomAppBarMenu,
-                    onDismissRequest = { showBottomAppBarMenu = false },
-                )
-            }
-        }
+        Icon(
+            painter = painterResource(iconsR.drawable.mozac_ic_more_vertical_round_24),
+            contentDescription = null,
+            modifier = Modifier.rotate(90f),
+        )
+        DropdownMenu(
+            menuItems = menuItems,
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+        )
     }
 
     if (showCloseAllTabsDialog) {
@@ -392,6 +376,7 @@ private fun generateMenuItems(
     privateTabCount: Int,
     homepageAsNewTabEnabled: Boolean,
     onTabSettingsClick: () -> Unit,
+    onBrowserSettingsClick: () -> Unit,
     onRecentlyClosedClick: () -> Unit,
     onNewTabGroupClick: () -> Unit,
     onEnterMultiselectModeClick: () -> Unit,
@@ -434,6 +419,13 @@ private fun generateMenuItems(
             testTag = TabsTrayTestTag.TAB_SETTINGS,
             onClick = onTabSettingsClick,
         )
+    val browserSettingsItem =
+        MenuItem.IconItem(
+            text = Text.Resource(R.string.arfox_menu_browser_settings),
+            drawableRes = iconsR.drawable.mozac_ic_settings_24,
+            testTag = "ARFOX_TRAY_BROWSER_SETTINGS",
+            onClick = onBrowserSettingsClick,
+        )
     val deleteAllTabsItem =
         MenuItem.IconItem(
             text = Text.Resource(R.string.tab_tray_menu_item_close),
@@ -454,39 +446,43 @@ private fun generateMenuItems(
             listOfNotNull(
                 recentlyClosedTabsItem,
                 newTabGroupItem.takeIf { homepageAsNewTabEnabled },
+                MenuItem.Divider,
                 tabSettingsItem,
+                browserSettingsItem,
             )
 
         selectedPage == Page.PrivateTabs && privateTabCount == 0 ->
-            listOf(
-                recentlyClosedTabsItem,
-                tabSettingsItem,
-            )
+            listOf(tabSettingsItem, browserSettingsItem)
 
         selectedPage == Page.NormalTabs ->
             listOfNotNull(
                 enterSelectModeItem,
                 selectAllTabsItem,
-                recentlyClosedTabsItem,
                 newTabGroupItem.takeIf { homepageAsNewTabEnabled },
-                tabSettingsItem,
+                recentlyClosedTabsItem,
                 deleteAllTabsItem,
+                MenuItem.Divider,
+                tabSettingsItem,
+                browserSettingsItem,
             )
 
         selectedPage == Page.PrivateTabs ->
             listOf(
-                recentlyClosedTabsItem,
-                tabSettingsItem,
                 deleteAllTabsItem,
+                MenuItem.Divider,
+                tabSettingsItem,
+                browserSettingsItem,
             )
 
         selectedPage == Page.SyncedTabs ->
             listOf(
-                accountSettingsItem,
                 recentlyClosedTabsItem,
+                MenuItem.Divider,
+                accountSettingsItem,
+                browserSettingsItem,
             )
 
-        else -> emptyList()
+        else -> listOf(tabSettingsItem, browserSettingsItem)
     }
 }
 
@@ -566,18 +562,28 @@ private fun TabManagerFloatingToolbarPreview(
 
     FirefoxTheme {
         Surface {
-            TabManagerFloatingToolbar(
-                state = state,
-                modifier = Modifier.padding(all = 16.dp),
-                onAction = store::dispatch,
-                onOpenNewNormalTabClicked = {},
-                onOpenNewPrivateTabClicked = {},
-                onSyncedTabsFabClicked = {},
-                onTabSettingsClick = {},
-                onAccountSettingsClick = {},
-                onDeleteAllTabsClick = {},
-                onRecentlyClosedClick = {},
-            )
+            Column {
+                TabDeckHeader(state.selectedPage) {
+                    TabDeckOverflow(
+                        state = state,
+                        onAction = store::dispatch,
+                        onTabSettingsClick = {},
+                        onBrowserSettingsClick = {},
+                        onAccountSettingsClick = {},
+                        onDeleteAllTabsClick = {},
+                        onRecentlyClosedClick = {},
+                    )
+                }
+                TabManagerFloatingToolbar(
+                    state = state,
+                    modifier = Modifier.padding(all = 16.dp),
+                    onAction = store::dispatch,
+                    onTabPageClick = { store.dispatch(TabsTrayAction.PageSelected(it)) },
+                    onOpenNewNormalTabClicked = {},
+                    onOpenNewPrivateTabClicked = {},
+                    onSyncedTabsFabClicked = {},
+                )
+            }
         }
     }
 }

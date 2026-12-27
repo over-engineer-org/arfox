@@ -10,6 +10,7 @@ A successful pinned run produces **`fenix-debug-apk`**: one ARM64 debug APK and 
 
 - [Build workflow](.github/workflows/build.yml): exact tools, source pin, Gradle tasks, test filters and artifact verification.
 - [Phone redesign and acceptance](docs/phone-redesign-acceptance.md): what to test before and after typing, in the page menu and at startup.
+- [Tab manager and settings acceptance](docs/tab-manager-settings-acceptance.md): verify explicitly separated settings destinations, the tab drawer, safe areas and native actions.
 - [Maintenance guide](MAINTENANCE.md): pinned versus stable builds, updating the mobile snapshot, provenance and rollback.
 - [Public release gates](docs/legal-release-gate.md): separate from whether a debug build succeeds.
 

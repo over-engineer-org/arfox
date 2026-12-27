@@ -69,6 +69,7 @@ import org.mozilla.fenix.Config
 import org.mozilla.fenix.GleanMetrics.PrivateBrowsingLocked
 import org.mozilla.fenix.GleanMetrics.TabsTray
 import org.mozilla.fenix.HomeActivity
+import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.compose.navigation.BottomSheetSceneStrategy
@@ -126,6 +127,7 @@ import org.mozilla.fenix.tabstray.ui.animation.defaultPredictivePopTransitionSpe
 import org.mozilla.fenix.tabstray.ui.animation.defaultTransitionSpec
 import org.mozilla.fenix.tabstray.ui.animation.popTransitionSpec
 import org.mozilla.fenix.tabstray.ui.tabsearch.TabSearchScreen
+import org.mozilla.fenix.tabstray.ui.tabstray.ArfoxTabManagerSafeFrame
 import org.mozilla.fenix.tabstray.ui.tabstray.TabsTray
 import org.mozilla.fenix.tabstray.ui.theme.TabManagerThemeProvider
 import org.mozilla.fenix.theme.FirefoxTheme
@@ -386,10 +388,14 @@ class TabManagementFragment : Fragment() {
                 )
             }
             entry<TabManagerNavDestination.TabSearch> {
-                TabSearchScreen(
-                    state = state.tabSearchState,
-                    onAction = tabsTrayStore::dispatch,
-                )
+                // Search is a sibling of the deck and must keep results above the IME, too.
+                // The consuming frame leaves the search bar's native inset handling intact.
+                ArfoxTabManagerSafeFrame {
+                    TabSearchScreen(
+                        state = state.tabSearchState,
+                        onAction = tabsTrayStore::dispatch,
+                    )
+                }
             }
             entry<TabManagerNavDestination.ExpandedTabGroup>(
                 metadata = { destination ->
@@ -588,6 +594,7 @@ class TabManagementFragment : Fragment() {
             onSignInClick = tabManagerInteractor::onSignInClicked,
             onShareSelectedTabsClick = tabManagerInteractor::onShareSelectedTabs,
             onTabSettingsClick = tabManagerController::onTabSettingsClicked,
+            onBrowserSettingsClick = { openBrowserSettings() },
             onRecentlyClosedClick = tabManagerController::onOpenRecentlyClosedClicked,
             onAccountSettingsClick = tabManagerController::onAccountSettingsClicked,
             onDeleteAllTabsClick = { handleDeleteAllTabs() },
@@ -624,6 +631,11 @@ class TabManagementFragment : Fragment() {
             trackersBlockedCount = trackersBlockedCount,
             onPrivacyReportTapped = tabManagerController::onPrivacyReportTapped,
         )
+    }
+
+    /** Open the global Settings destination, distinct from tab-specific preferences. */
+    internal fun openBrowserSettings(navController: NavController = findNavController()) {
+        navController.navigate(NavGraphDirections.actionGlobalSettingsFragment())
     }
 
     private fun handleShareTabGroupClick(group: TabsTrayItem.TabGroup, dotColor: Int) {

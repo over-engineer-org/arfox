@@ -2,4 +2,6 @@
 <resources>
     <!-- Primary page action for copying the current web address. -->
     <string name="arfox_menu_copy_link">Copy link</string>
+    <!-- Opens the app-wide browser preferences, not settings for the current website. -->
+    <string name="arfox_menu_browser_settings">Browser settings</string>
 </resources>
