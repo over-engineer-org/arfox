@@ -7,6 +7,7 @@ package mozilla.components.compose.menu.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -81,6 +82,9 @@ internal fun MenuGridItemContent(
 
             Text(
                 text = title.value,
+                // Center within the padded tile itself, so the drawn and accessibility layouts
+                // use the same line width even when the title is shorter than its cell.
+                modifier = if (allowFullTitle) Modifier.fillMaxWidth() else Modifier,
                 style = AcornTheme.typography.caption.copy(hyphens = Hyphens.Auto),
                 color = state.contentColor,
                 maxLines = if (allowFullTitle) Int.MAX_VALUE else 2,

@@ -14,6 +14,7 @@ import android.os.Build
 import android.service.chooser.ChooserAction
 import androidx.annotation.RequiresApi
 import com.google.zxing.WriterException
+import java.security.MessageDigest
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
@@ -37,6 +38,16 @@ internal const val PRINT_ACTION = "org.mozilla.fenix.ACTION_PRINT"
 internal const val TAB_ID_KEY = "tabID"
 internal const val SEND_TO_DEVICES_ACTION = "org.mozilla.fenix.ACTION_SEND_TO_DEVICES"
 internal const val QR_CODE_URI_KEY = "qr_code_uri"
+
+/**
+ * Stable cache name (without extension) for the exact URL encoded into the QR image.
+ * Avoids aliasing distinct URLs with the same String.hashCode without creating a new file on every share.
+ * The digest is not a secret or a guarantee of transient cache cleanup.
+ */
+internal fun qrCacheFileName(url: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
+    return "arfox-qr-${digest.toHexString()}"
+}
 
 /** The chooser actions that can be added to the share intent chooser in the native share sheet. */
 enum class ShareSheetChooserAction {
@@ -495,7 +506,7 @@ class DefaultShareSheetLauncher(
                 return null
             }
 
-        val qrCodeUri = cacheHelper.saveBitmapToCache(context, qrCodeBitmap, url.hashCode().toString())
+        val qrCodeUri = cacheHelper.saveBitmapToCache(context, qrCodeBitmap, qrCacheFileName(url))
         val icon = Icon.createWithResource(context, iconsR.drawable.mozac_ic_qr_code_24)
 
         val displayIntent =

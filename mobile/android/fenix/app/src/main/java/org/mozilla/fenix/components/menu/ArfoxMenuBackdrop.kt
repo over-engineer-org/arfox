@@ -12,27 +12,40 @@ import androidx.annotation.RequiresApi
 import java.util.function.Consumer
 import kotlin.math.roundToInt
 
-/** The only supported native blur scope; private and secure windows are always opaque. */
+/** A contrast-checked tint uses no page sampling, and is allowed only for a known normal menu. */
+internal fun arfoxMenuTintAllowed(
+    accessPoint: MenuAccessPoint,
+    privateMode: Boolean,
+    selectedTabPrivate: Boolean?,
+    secureWindow: Boolean,
+): Boolean = !privateMode && !secureWindow && when (accessPoint) {
+    MenuAccessPoint.Browser -> selectedTabPrivate == false
+    // A normal, empty Home is valid; a still-selected private tab is ambiguous.
+    MenuAccessPoint.Home -> selectedTabPrivate != true
+    else -> false
+}
+
+/** The separate, stricter native blur scope; unknown device classification fails closed. */
 internal fun arfoxMenuBackdropAllowed(
     accessPoint: MenuAccessPoint,
     privateMode: Boolean,
+    selectedTabPrivate: Boolean?,
     secureWindow: Boolean,
     sdk: Int,
     animationsEnabled: Boolean,
-): Boolean =
-    sdk >= Build.VERSION_CODES.S && !privateMode && !secureWindow && animationsEnabled &&
-        (accessPoint == MenuAccessPoint.Browser || accessPoint == MenuAccessPoint.Home)
+    lowRamDevice: Boolean?,
+): Boolean = sdk >= Build.VERSION_CODES.S && animationsEnabled && lowRamDevice == false &&
+    arfoxMenuTintAllowed(accessPoint, privateMode, selectedTabPrivate, secureWindow)
 
 /**
  * System-composited menu backdrop on Android 12+. This blurs the activity behind the dialog
  * (not the dialog's foreground) and never captures page pixels. The system may disable blur
- * at any time; the enclosing sheet immediately returns to readable opaque paint.
+ * at any time; the enclosing sheet independently uses contrast-checked tint or opaque paint.
  */
 @RequiresApi(Build.VERSION_CODES.S)
 internal class ArfoxMenuBackdrop(
     private val window: Window,
     private val isEligible: () -> Boolean,
-    private val onAvailable: (Boolean) -> Unit,
 ) {
     private val manager = window.windowManager
     private val originalFlags = window.attributes.flags
@@ -48,7 +61,6 @@ internal class ArfoxMenuBackdrop(
             attrs.flags = if (enabled) attrs.flags or FLAG_BLUR_BEHIND else attrs.flags and FLAG_BLUR_BEHIND.inv()
             attrs.blurBehindRadius = if (enabled) blurRadiusPx() else 0
             window.attributes = attrs
-            onAvailable(enabled)
         }
     }
 
@@ -79,7 +91,6 @@ internal class ArfoxMenuBackdrop(
         }
         attrs.blurBehindRadius = originalRadius
         window.attributes = attrs
-        onAvailable(false)
     }
 
     @Suppress("MagicNumber")

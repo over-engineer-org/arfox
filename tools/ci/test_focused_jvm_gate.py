@@ -17,6 +17,8 @@ TASKS = [
     ":components:compose-browser-toolbar:testDebugUnitTest",
     ":components:compose-menu:testDebugUnitTest",
     ":components:browser-engine-gecko:testDebugUnitTest",
+    ":components:feature-toolbar:testDebugUnitTest",
+    ":components:ui-widgets:testDebugUnitTest",
 ]
 MACH_FIXTURE = """#!/usr/bin/env python3
 import json
@@ -137,6 +139,17 @@ class FocusedJvmGateTests(unittest.TestCase):
                 self.assertEqual(0, len(filters) % 2)
                 self.assertTrue(all(flag == "--tests" for flag in filters[::2]))
                 self.assertTrue(all(filters[1::2]))
+            self.assertEqual(
+                1, commands[0][3::2].count("org.mozilla.fenix.components.TabCollectionViewObserverTest")
+            )
+            self.assertEqual(
+                ["gradle", TASKS[-2], "--tests", "mozilla.components.feature.toolbar.ToolbarBehaviorControllerTest"],
+                commands[-2],
+            )
+            self.assertEqual(
+                ["gradle", TASKS[-1], "--tests", "mozilla.components.ui.widgets.behavior.ViewYTranslationStrategyTest"],
+                commands[-1],
+            )
             return result
 
     def test_all_success_is_required_for_green_gate(self):
@@ -169,6 +182,12 @@ class FocusedJvmGateTests(unittest.TestCase):
         self.assertNotEqual(0, result.returncode)
         for task, status in ((TASKS[1], 9), (TASKS[3], 11), (TASKS[4], 19)):
             self.assertIn(f"{task} failed (exit {status})", result.stdout)
+
+    def test_feature_toolbar_failure_does_not_skip_ui_widgets_or_make_gate_green(self):
+        result = self.run_gate({TASKS[-2]: 23})
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(f"{TASKS[-2]} failed (exit 23)", result.stdout)
+        self.assertIn("canonical APK upload is blocked", result.stdout)
 
     def test_last_failure_blocks_canonical_gate(self):
         result = self.run_gate({TASKS[-1]: 7})

@@ -36,7 +36,8 @@ import mozilla.components.compose.base.theme.arfoxGlassPlate
  * @param snackbarHostState The [SnackbarHostState] to display snackbars in.
  * @param cornerShape The shape of the bottom sheet's top corners.
  * @param floatingChrome Draw an inset single panel rather than an opaque full-width sheet.
- * @param blurBehindAvailable Whether Android's compositor currently supports the dialog backdrop effect.
+ * @param translucentChrome Whether the current known-normal window permits contrast-checked tint.
+ *   This is independent of actual Android compositor blur availability.
  * @param content The children composable to be laid out.
  */
 @Composable
@@ -51,11 +52,11 @@ fun MenuDialogBottomSheet(
             topEnd = ArdiaTokens.Corners.sheet,
         ),
     floatingChrome: Boolean = false,
-    blurBehindAvailable: Boolean = false,
+    translucentChrome: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val panelShape = if (floatingChrome) RoundedCornerShape(ArdiaTokens.Corners.sheet) else cornerShape
-    val palette = if (floatingChrome) arfoxGlassPalette(blurBehindAvailable) else null
+    val palette = if (floatingChrome) arfoxGlassPalette(translucentChrome) else null
     Box {
         Column(
             modifier =

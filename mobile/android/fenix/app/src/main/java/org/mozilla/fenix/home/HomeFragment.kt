@@ -54,7 +54,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
-import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
 import androidx.navigation.fragment.findNavController
@@ -105,6 +104,7 @@ import org.mozilla.fenix.browser.tabstrip.ext.handleTabStripLastTabClosed
 import org.mozilla.fenix.components.HomepageThumbnailIntegration
 import org.mozilla.fenix.components.LensFeature
 import org.mozilla.fenix.components.QrScanFenixFeature
+import org.mozilla.fenix.components.TabCollectionViewObserver
 import org.mozilla.fenix.components.VoiceSearchFeature
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
 import org.mozilla.fenix.components.appstate.AppAction
@@ -299,6 +299,7 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
 
     @VisibleForTesting internal val messagingFeatureMicrosurvey = ViewBoundFeatureWrapper<MessagingFeature>()
 
+    private val tabCollectionViewObserver = TabCollectionViewObserver()
     private val recentTabsListFeature = ViewBoundFeatureWrapper<RecentTabsListFeature>()
     private val recentSyncedTabFeature = ViewBoundFeatureWrapper<RecentSyncedTabFeature>()
     private val bookmarksFeature = ViewBoundFeatureWrapper<BookmarksFeature>()
@@ -1392,14 +1393,12 @@ class HomeFragment : Fragment(), UserInteractionHandler, OnLongPressedListener {
         navController.navigate(NavGraphDirections.actionGlobalTabHistoryDialogFragment(activeSessionId = null))
     }
 
-    private fun subscribeToTabCollections(): Observer<List<TabCollection>> {
-        return Observer<List<TabCollection>> {
-                requireComponents.core.tabCollectionStorage.cachedTabCollections = it
-                requireComponents.appStore.dispatch(AppAction.CollectionsChange(it))
-            }
-            .also { observer ->
-                requireComponents.core.tabCollectionStorage.getCollections().observe(this, observer)
-            }
+    private fun subscribeToTabCollections() {
+        val storage = requireComponents.core.tabCollectionStorage
+        tabCollectionViewObserver.observe(viewLifecycleOwner, storage::getCollections) {
+            storage.cachedTabCollections = it
+            requireComponents.appStore.dispatch(AppAction.CollectionsChange(it))
+        }
     }
 
     private fun openTabsTray() {

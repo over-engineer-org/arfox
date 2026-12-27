@@ -10,6 +10,7 @@ import kotlin.test.assertNotNull
 import kotlinx.coroutines.isActive
 import mozilla.components.browser.state.action.BrowserAction
 import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.ContentState
 import mozilla.components.browser.state.state.CustomTabSessionState
@@ -51,7 +52,7 @@ class ToolbarBehaviorControllerTest {
         shadowOf(getMainLooper()).idle()
 
         assertNotNull(controller.updatesScope)
-        verify(customTabContent, times(3)).loading
+        verify(customTabContent, times(1)).loading
         verify(normalTabContent, never()).loading
     }
 
@@ -75,7 +76,7 @@ class ToolbarBehaviorControllerTest {
 
         assertNotNull(controller.updatesScope)
         verify(customTabContent, never()).loading
-        verify(normalTabContent, times(3)).loading
+        verify(normalTabContent, times(1)).loading
     }
 
     @Test
@@ -188,6 +189,83 @@ class ToolbarBehaviorControllerTest {
         shadowOf(getMainLooper()).idle()
 
         verify(controller, never()).expandToolbar()
+    }
+
+    @Test
+    fun `GIVEN a loading episode WHEN progress and unrelated content change THEN expand once and preserve scrolling retries`() {
+        val selected = TabSessionState("loading", ContentState("https://example.com", loading = true))
+        val background = TabSessionState("background", ContentState("https://example.org"))
+        val store = BrowserStore(BrowserState(tabs = listOf(selected, background), selectedTabId = selected.id))
+        val toolbar: Toolbar = mock()
+        val controller = ToolbarBehaviorController(toolbar, store)
+
+        controller.start()
+        try {
+            shadowOf(getMainLooper()).idle()
+            listOf(10, 25, 50, 95).forEach { progress ->
+                store.dispatch(ContentAction.UpdateProgressAction(selected.id, progress))
+                shadowOf(getMainLooper()).idle()
+            }
+            store.dispatch(ContentAction.UpdateTitleAction(background.id, "Background"))
+            shadowOf(getMainLooper()).idle()
+
+            verify(toolbar, times(1)).expand()
+            verify(toolbar, times(6)).disableScrolling()
+
+            store.dispatch(ContentAction.UpdateLoadingStateAction(selected.id, false))
+            shadowOf(getMainLooper()).idle()
+            store.dispatch(ContentAction.UpdateTitleAction(selected.id, "Loaded page"))
+            shadowOf(getMainLooper()).idle()
+            // These retries remain necessary if native scrolling could not be enabled while the IME was open.
+            verify(toolbar, times(2)).enableScrolling()
+            verify(toolbar, times(1)).expand()
+
+            store.dispatch(ContentAction.UpdateLoadingStateAction(selected.id, true))
+            shadowOf(getMainLooper()).idle()
+            verify(toolbar, times(2)).expand()
+        } finally {
+            controller.stop()
+        }
+    }
+
+    @Test
+    fun `GIVEN a loading tab WHEN selection explicit expansion or no-tab state changes THEN allow a new expansion`() {
+        val first = TabSessionState("first", ContentState("https://example.com", loading = true))
+        val second = TabSessionState("second", ContentState("https://example.org", loading = true))
+        val store = BrowserStore(BrowserState(tabs = listOf(first, second), selectedTabId = first.id))
+        val toolbar: Toolbar = mock()
+        val controller = ToolbarBehaviorController(toolbar, store)
+
+        controller.start()
+        try {
+            shadowOf(getMainLooper()).idle()
+            store.dispatch(TabListAction.SelectTabAction(second.id))
+            shadowOf(getMainLooper()).idle()
+            store.dispatch(TabListAction.SelectTabAction(first.id))
+            shadowOf(getMainLooper()).idle()
+            verify(toolbar, times(3)).expand()
+
+            store.dispatch(ContentAction.UpdateExpandedToolbarStateAction(first.id, true))
+            shadowOf(getMainLooper()).idle()
+            assertFalse(store.state.tabs.first { it.id == first.id }.content.showToolbarAsExpanded)
+            verify(toolbar, times(4)).expand()
+
+            // A consumed explicit expansion must not restart during the same loading episode.
+            store.dispatch(ContentAction.UpdateProgressAction(first.id, 37))
+            shadowOf(getMainLooper()).idle()
+            verify(toolbar, times(4)).expand()
+
+            store.dispatch(TabListAction.RemoveTabAction(second.id))
+            shadowOf(getMainLooper()).idle()
+            store.dispatch(TabListAction.RemoveTabAction(first.id))
+            shadowOf(getMainLooper()).idle()
+            assertNull(store.state.selectedTabId)
+            store.dispatch(TabListAction.AddTabAction(first, select = true))
+            shadowOf(getMainLooper()).idle()
+            verify(toolbar, times(5)).expand()
+        } finally {
+            controller.stop()
+        }
     }
 
     @Test

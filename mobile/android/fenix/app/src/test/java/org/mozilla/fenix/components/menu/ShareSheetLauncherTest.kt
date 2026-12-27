@@ -38,6 +38,7 @@ import org.mozilla.fenix.components.share.SEND_TO_DEVICES_ACTION
 import org.mozilla.fenix.components.share.SendToDevicesDialogFragment
 import org.mozilla.fenix.components.share.ShareDelegate
 import org.mozilla.fenix.components.share.ShareSheetChooserAction
+import org.mozilla.fenix.components.share.qrCacheFileName
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -347,8 +348,8 @@ class ShareSheetLauncherTest {
         val secondUrl = "https://fixture.example.invalid/second"
         val firstUri = "content://cacheDir/first.png".toUri()
         val secondUri = "content://cacheDir/second.png".toUri()
-        every { mockCacheHelper.saveBitmapToCache(any(), any(), firstUrl.hashCode().toString()) } returns firstUri
-        every { mockCacheHelper.saveBitmapToCache(any(), any(), secondUrl.hashCode().toString()) } returns secondUri
+        every { mockCacheHelper.saveBitmapToCache(any(), any(), qrCacheFileName(firstUrl)) } returns firstUri
+        every { mockCacheHelper.saveBitmapToCache(any(), any(), qrCacheFileName(secondUrl)) } returns secondUri
 
         launcher.showSystemShareSheet(
             id = "same-tab",
@@ -393,6 +394,58 @@ class ShareSheetLauncherTest {
             shadowOf(firstAction).savedIntent.getStringExtra(QR_CODE_URI_KEY),
             shadowOf(secondAction).savedIntent.getStringExtra(QR_CODE_URI_KEY),
         )
+    }
+
+    @Config(sdk = [34])
+    @Test
+    fun `GIVEN colliding URL hashes WHEN sharing QR THEN isolate cache names and reuse the same URL name`() {
+        val actionsSlot = slot<Array<ChooserAction>>()
+        every { mockShareDelegate.shareWithChooserActions(any(), any(), capture(actionsSlot)) } just runs
+        val firstUrl = "https://fixture.example.invalid/Aa"
+        val secondUrl = "https://fixture.example.invalid/BB"
+        assertEquals(firstUrl.hashCode(), secondUrl.hashCode())
+
+        val firstName = qrCacheFileName(firstUrl)
+        val secondName = qrCacheFileName(secondUrl)
+        assertEquals("arfox-qr-6d25a279b62476ee3fd86336d4c61369e10c9e005745f3300598ba360ede7434", firstName)
+        assertEquals("arfox-qr-b42f75dfb58c8aa8b33802b5c4c5d9ac031776a79f592ce1dca40249d5fcc922", secondName)
+        assertNotEquals(firstName, secondName)
+        val firstUri = "content://cacheDir/$firstName.png".toUri()
+        val secondUri = "content://cacheDir/$secondName.png".toUri()
+        every { mockCacheHelper.saveBitmapToCache(any(), any(), firstName) } returns firstUri
+        every { mockCacheHelper.saveBitmapToCache(any(), any(), secondName) } returns secondUri
+        val actions = listOf(ShareSheetChooserAction.QR_CODE)
+
+        launcher.showSystemShareSheet(
+            id = "private-test",
+            url = firstUrl,
+            title = "First fixture",
+            isPrivate = true,
+            chooserActions = actions,
+        )
+        val firstAction = actionsSlot.captured.single().action
+
+        launcher.showSystemShareSheet(
+            items = listOf(ShareData(url = secondUrl, title = "Second fixture", private = true)),
+            isPrivate = true,
+            chooserActions = actions,
+        )
+        val secondAction = actionsSlot.captured.single().action
+
+        launcher.showSystemShareSheet(
+            items = listOf(ShareData(url = firstUrl, title = "First fixture again", private = true)),
+            isPrivate = true,
+            chooserActions = actions,
+        )
+        val repeatedAction = actionsSlot.captured.single().action
+
+        assertIndependentActivityActions(firstAction, secondAction)
+        assertIndependentActivityActions(firstAction, repeatedAction)
+        assertEquals(firstUri.toString(), shadowOf(firstAction).savedIntent.getStringExtra(QR_CODE_URI_KEY))
+        assertEquals(secondUri.toString(), shadowOf(secondAction).savedIntent.getStringExtra(QR_CODE_URI_KEY))
+        assertEquals(firstUri.toString(), shadowOf(repeatedAction).savedIntent.getStringExtra(QR_CODE_URI_KEY))
+        verify(exactly = 2) { mockCacheHelper.saveBitmapToCache(any(), any(), firstName) }
+        verify(exactly = 1) { mockCacheHelper.saveBitmapToCache(any(), any(), secondName) }
     }
 
     @Config(sdk = [34])

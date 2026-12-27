@@ -5,6 +5,7 @@
 package org.mozilla.fenix.components.menu
 
 import android.animation.ValueAnimator
+import android.app.ActivityManager
 import android.app.Dialog
 import android.content.Context
 import android.content.DialogInterface
@@ -117,7 +118,7 @@ class MenuFragment : BottomSheetDialogFragment() {
     private val snackbarHostState = SnackbarHostState()
     private var bottomSheetBehavior: BottomSheetBehavior<View>? = null
     private var arfoxMenuBackdrop: ArfoxMenuBackdrop? = null
-    private var arfoxMenuBlurAvailable by mutableStateOf(false)
+    private var arfoxMenuWindowReady by mutableStateOf(false)
     private var wasCustomizeMenuBannerShown = false
 
     private val ipProtectionSnackbarBinding = ViewBoundFeatureWrapper<IPProtectionSnackbarBinding>()
@@ -193,28 +194,29 @@ class MenuFragment : BottomSheetDialogFragment() {
     }
 
     private fun configureArfoxBackdrop(dialog: BottomSheetDialog) {
+        // The static plate is independent from compositor blur support, including pre-31 and
+        // low-RAM devices. Do not make it translucent before the actual dialog is attached.
+        arfoxMenuWindowReady = dialog.window?.decorView?.isAttachedToWindow == true
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         arfoxMenuBackdrop?.close()
         arfoxMenuBackdrop = null
-        arfoxMenuBlurAvailable = false
-        if (!isArfoxBackdropEligible()) return
+        if (!arfoxMenuWindowReady || !isArfoxBackdropEligible()) return
         arfoxMenuBackdrop = dialog.window?.let { window ->
-            ArfoxMenuBackdrop(window, ::isArfoxBackdropEligible) { available ->
-                arfoxMenuBlurAvailable = available
-            }.also { it.start() }
+            ArfoxMenuBackdrop(window, ::isArfoxBackdropEligible).also { it.start() }
         }
     }
 
     private fun isArfoxBackdropEligible(): Boolean {
         val host = activity ?: return false
-        val ambiguousBrowserMode = args.accessPoint == MenuAccessPoint.Browser &&
-            host.components.core.store.state.selectedTab?.content?.private != false
         return arfoxMenuBackdropAllowed(
             accessPoint = args.accessPoint,
-            privateMode = host.components.appStore.state.mode.isPrivate || ambiguousBrowserMode,
-            secureWindow = (host.window.attributes.flags and FLAG_SECURE) != 0,
+            privateMode = host.components.appStore.state.mode.isPrivate,
+            selectedTabPrivate = host.components.core.store.state.selectedTab?.content?.private,
+            secureWindow = (host.window.attributes.flags and FLAG_SECURE) != 0 ||
+                ((dialog?.window?.attributes?.flags ?: FLAG_SECURE) and FLAG_SECURE) != 0,
             sdk = Build.VERSION.SDK_INT,
             animationsEnabled = ValueAnimator.areAnimatorsEnabled(),
+            lowRamDevice = host.getSystemService(ActivityManager::class.java)?.isLowRamDevice,
         )
     }
 
@@ -223,7 +225,7 @@ class MenuFragment : BottomSheetDialogFragment() {
             arfoxMenuBackdrop?.close()
         }
         arfoxMenuBackdrop = null
-        arfoxMenuBlurAvailable = false
+        arfoxMenuWindowReady = false
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -298,12 +300,20 @@ class MenuFragment : BottomSheetDialogFragment() {
         val floatingChrome = args.accessPoint != MenuAccessPoint.External
         val privateMode = context.components.appStore.observeAsComposableState { it.mode.isPrivate }.value
         val secureHost = ((activity?.window?.attributes?.flags ?: FLAG_SECURE) and FLAG_SECURE) != 0
-        val privateOrMissingBrowserTab = if (args.accessPoint == MenuAccessPoint.Browser) {
-            context.components.core.store.observeAsComposableState { it.selectedTab?.content?.private != false }.value
+        val secureDialog = ((dialog?.window?.attributes?.flags ?: FLAG_SECURE) and FLAG_SECURE) != 0
+        val selectedTabPrivate = if (args.accessPoint == MenuAccessPoint.Browser || args.accessPoint == MenuAccessPoint.Home) {
+            context.components.core.store.observeAsComposableState { it.selectedTab?.content?.private }.value
         } else {
-            false
+            null
         }
-        val currentUrl = if (args.accessPoint == MenuAccessPoint.Browser && !privateMode && !privateOrMissingBrowserTab && !secureHost) {
+        // No stale native-availability callback can keep tint enabled after a mode transition.
+        val translucentChrome = arfoxMenuTintAllowed(
+            accessPoint = args.accessPoint,
+            privateMode = privateMode,
+            selectedTabPrivate = selectedTabPrivate,
+            secureWindow = !arfoxMenuWindowReady || secureHost || secureDialog,
+        )
+        val currentUrl = if (args.accessPoint == MenuAccessPoint.Browser && translucentChrome) {
             context.components.core.store.observeAsComposableState {
                 it.selectedTab?.takeUnless { tab -> tab.content.private }?.content?.url
             }.value
@@ -311,7 +321,7 @@ class MenuFragment : BottomSheetDialogFragment() {
             null
         }
         val siteContextLabel = remember(currentUrl) { arfoxMenuHost(currentUrl) }
-        LaunchedEffect(privateMode, privateOrMissingBrowserTab, secureHost) {
+        LaunchedEffect(privateMode, selectedTabPrivate, secureHost, secureDialog) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 arfoxMenuBackdrop?.refresh()
             }
@@ -364,7 +374,7 @@ class MenuFragment : BottomSheetDialogFragment() {
                         ),
                     snackbarHostState = snackbarHostState,
                     floatingChrome = floatingChrome,
-                    blurBehindAvailable = arfoxMenuBlurAvailable,
+                    translucentChrome = translucentChrome,
                     cornerShape =
                         RoundedCornerShape(
                             topStart = ArdiaTokens.Corners.sheet,

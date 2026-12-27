@@ -31,6 +31,7 @@ import mozilla.components.compose.menu.data.StandardMenuItem
 import mozilla.components.compose.menu.store.MenuEvent
 import mozilla.components.ui.icons.R as iconsR
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -148,13 +149,24 @@ class ArfoxSecondaryGridMenuTest {
     }
 
     private fun assertFullLabel(label: String, singleLine: Boolean) {
-        composeTestRule.onNodeWithText(label, useUnmergedTree = true).assert(
-            SemanticsMatcher("Title is fully visible") { node ->
-                val layouts = mutableListOf<TextLayoutResult>()
-                node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts) == true &&
-                    layouts.singleOrNull()?.let { !it.hasVisualOverflow && (!singleLine || it.lineCount == 1) } == true
-            },
-        )
+        val node = composeTestRule.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode()
+        composeTestRule.runOnIdle {
+            val layouts = mutableListOf<TextLayoutResult>()
+            val obtained = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+            assertEquals("Layout action for '$label'", true, obtained)
+            assertEquals("Layout count for '$label'", 1, layouts.size)
+            val layout = layouts.single()
+            val bounds = node.boundsInRoot
+            val lastLine = layout.lineCount - 1
+            val description = "'$label': size=${layout.size}, bounds=$bounds, lines=${layout.lineCount}, " +
+                "paragraph=${layout.multiParagraph.width}x${layout.multiParagraph.height}"
+            assertEquals(description, label, layout.layoutInput.text.text)
+            assertTrue(description, !layout.hasVisualOverflow)
+            assertTrue(description, lastLine >= 0 && (!singleLine || layout.lineCount == 1))
+            assertTrue(description, bounds.width >= layout.size.width && bounds.height >= layout.size.height)
+            assertTrue(description, (0..lastLine).none { layout.isLineEllipsized(it) })
+            assertEquals(description, label.length, layout.getLineEnd(lastLine, visibleEnd = true))
+        }
     }
 
     private fun setGrid(

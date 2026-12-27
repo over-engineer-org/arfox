@@ -22,6 +22,14 @@ internal abstract class ViewYTranslationStrategy {
             duration = SNAP_ANIMATION_DURATION
         }
 
+    // ValueAnimator dispatches every registered update listener on every frame. Keep one owned
+    // listener as animations are reused, and move it if a different animator becomes the owner.
+    private var animatedView: View? = null
+    private var listenerAnimator: ValueAnimator? = null
+    private val translationUpdateListener = ValueAnimator.AnimatorUpdateListener {
+        animatedView?.translationY = it.animatedValue as Float
+    }
+
     /**
      * Snap the [View] to be collapsed or expanded, depending on whatever state is closer over a short amount of time.
      */
@@ -48,13 +56,21 @@ internal abstract class ViewYTranslationStrategy {
     /** Translate [view] to the indicated [targetTranslationY] vaue over a short amount of time. */
     open fun animateToTranslationY(view: View, targetTranslationY: Float) =
         with(animator) {
-            addUpdateListener { view.translationY = it.animatedValue as Float }
+            if (listenerAnimator !== this) {
+                listenerAnimator?.removeUpdateListener(translationUpdateListener)
+                addUpdateListener(translationUpdateListener)
+                listenerAnimator = this
+            }
+            animatedView = view
             setFloatValues(view.translationY, targetTranslationY)
             start()
         }
 
     /** Cancel any translation animations currently in progress. */
-    fun cancelInProgressTranslation() = animator.cancel()
+    fun cancelInProgressTranslation() {
+        animator.cancel()
+        animatedView = null
+    }
 }
 
 /** Helper class containing methods for translating a [View] on the Y axis between 0 and [View.getHeight] */

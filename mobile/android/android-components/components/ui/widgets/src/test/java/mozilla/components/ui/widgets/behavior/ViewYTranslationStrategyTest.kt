@@ -710,4 +710,84 @@ class ViewYTranslationStrategyTest {
         animator.end()
         assertEquals(-10f, view.translationY)
     }
+
+    @Test
+    fun `Repeated native animations keep just one frame listener and the final target`() {
+        val strategy = BottomViewBehaviorStrategy()
+        val animator = spy(strategy.animator)
+        strategy.animator = animator
+        val view = View(testContext)
+
+        repeat(20) { index ->
+            strategy.animateToTranslationY(view, index.toFloat())
+            animator.end()
+        }
+
+        verify(animator, times(1)).addUpdateListener(any())
+        assertEquals(19f, view.translationY)
+        assertEquals(SNAP_ANIMATION_DURATION, animator.duration)
+        assertIs<DecelerateInterpolator>(animator.interpolator)
+    }
+
+    @Test
+    fun `A new animation target and animator do not leave old view listeners behind`() {
+        val strategy = TopViewBehaviorStrategy()
+        val original = spy(strategy.animator)
+        strategy.animator = original
+        val first = View(testContext)
+        val second = View(testContext)
+
+        strategy.animateToTranslationY(first, -10f)
+        original.end()
+        strategy.animateToTranslationY(second, -20f)
+        original.end()
+
+        assertEquals(-10f, first.translationY)
+        assertEquals(-20f, second.translationY)
+        verify(original, times(1)).addUpdateListener(any())
+
+        val replacement = spy(ValueAnimator())
+        var otherListenerUpdates = 0
+        replacement.addUpdateListener { otherListenerUpdates++ }
+        strategy.animator = replacement
+        strategy.animateToTranslationY(second, -30f)
+        replacement.end()
+
+        verify(original, times(1)).removeUpdateListener(any())
+        verify(replacement, times(2)).addUpdateListener(any())
+        verify(replacement, never()).removeAllUpdateListeners()
+        assertTrue(otherListenerUpdates > 0)
+        assertEquals(-30f, second.translationY)
+
+        // Even if the old animator runs again, it no longer owns either view.
+        original.setFloatValues(-5f, -7f)
+        original.start()
+        original.end()
+        assertEquals(-10f, first.translationY)
+        assertEquals(-30f, second.translationY)
+    }
+
+    @Test
+    fun `Cancelling a native translation releases its current target and a later animation still works`() {
+        val strategy = BottomViewBehaviorStrategy()
+        val animator = spy(strategy.animator)
+        strategy.animator = animator
+        val first = View(testContext)
+        val second = View(testContext)
+
+        strategy.animateToTranslationY(first, 10f)
+        strategy.cancelInProgressTranslation()
+        val cancelledY = first.translationY
+
+        animator.setFloatValues(20f, 30f)
+        animator.start()
+        animator.end()
+        assertEquals(cancelledY, first.translationY)
+
+        strategy.animateToTranslationY(second, 15f)
+        animator.end()
+        assertEquals(15f, second.translationY)
+        assertEquals(cancelledY, first.translationY)
+        verify(animator, times(1)).addUpdateListener(any())
+    }
 }
