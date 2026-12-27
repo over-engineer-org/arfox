@@ -219,7 +219,10 @@ class TabsTrayTelemetryMiddlewareTest {
                 createTab(url = "www.mozilla.com"),
                 createTab(url = "www.developer.mozilla.org"),
             )
-        store.dispatch(TabSearchAction.SearchResultsUpdated(results = tabs))
+        store = setupStore(tabs)
+        store.dispatch(TabsTrayAction.TabSearchClicked)
+        store.dispatch(TabSearchAction.SearchQueryChanged("mozilla"))
+        store.dispatch(TabSearchAction.SearchResultsUpdated(results = tabs, requestId = store.state.tabSearchState.requestId))
 
         store.dispatch(TabSearchAction.SearchResultClicked(tabs[1]))
 

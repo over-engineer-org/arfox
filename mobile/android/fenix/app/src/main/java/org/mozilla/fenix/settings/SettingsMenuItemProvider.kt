@@ -26,11 +26,18 @@ import org.mozilla.fenix.components.menu.store.MenuAction
  * @param target [MenuTarget] for which this menu item would be shown for.
  */
 class SettingsMenuItemProvider(private val target: MenuTarget) : MenuItemProvider {
-    override val itemsFlow: StateFlow<List<MenuItem>> =
-        if (target == MenuTarget.CustomizeMenu) {
-            MutableStateFlow(listOf(DEFAULT_MENU_ITEM))
+    private val menuItem =
+        if (target == MenuTarget.BrowserTab || target == MenuTarget.Home || target == MenuTarget.Preview) {
+            DEFAULT_MENU_ITEM.copy(title = MenuItemTitle(Text.Resource(R.string.arfox_menu_browser_settings)))
         } else {
-            MutableStateFlow(listOf(DEFAULT_MENU_ITEM.copy(onClickEvent = MenuAction.Navigate.Settings)))
+            DEFAULT_MENU_ITEM
+        }
+
+    override val itemsFlow: StateFlow<List<MenuItem>> =
+        if (target == MenuTarget.CustomizeMenu || target == MenuTarget.Preview) {
+            MutableStateFlow(listOf(menuItem))
+        } else {
+            MutableStateFlow(listOf(menuItem.copy(onClickEvent = MenuAction.Navigate.Settings)))
         }
 
     override fun handles(event: MenuEvent) = target != MenuTarget.Preview && (event == MenuAction.Navigate.Settings)

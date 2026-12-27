@@ -8,22 +8,24 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
+import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.BottomSheetHandle
 import mozilla.components.compose.base.theme.ArdiaTokens
-import mozilla.components.compose.base.theme.ardiaPanelColor
+import mozilla.components.compose.base.theme.arfoxGlassPalette
+import mozilla.components.compose.base.theme.arfoxGlassPlate
 
 /**
  * The menu dialog bottom sheet.
@@ -33,6 +35,9 @@ import mozilla.components.compose.base.theme.ardiaPanelColor
  * @param menuHandleState Configuration of the handle to use for the menu layout.
  * @param snackbarHostState The [SnackbarHostState] to display snackbars in.
  * @param cornerShape The shape of the bottom sheet's top corners.
+ * @param floatingChrome Draw an inset single panel rather than an opaque full-width sheet.
+ * @param translucentChrome Whether the current known-normal window permits contrast-checked tint.
+ *   This is independent of actual Android compositor blur availability.
  * @param content The children composable to be laid out.
  */
 @Composable
@@ -46,24 +51,34 @@ fun MenuDialogBottomSheet(
             topStart = ArdiaTokens.Corners.sheet,
             topEnd = ArdiaTokens.Corners.sheet,
         ),
+    floatingChrome: Boolean = false,
+    translucentChrome: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val panelShape = if (floatingChrome) RoundedCornerShape(ArdiaTokens.Corners.sheet) else cornerShape
+    val palette = if (floatingChrome) arfoxGlassPalette(translucentChrome) else null
     Box {
         Column(
             modifier =
-                Modifier.background(
-                        color = ardiaPanelColor(),
-                        shape = cornerShape,
+                Modifier.fillMaxWidth()
+                    .then(
+                        if (palette != null) {
+                            Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                                .clip(panelShape).arfoxGlassPlate(palette, panelShape)
+                        } else {
+                            Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow, panelShape)
+                        }
                     )
-                    .nestedScroll(rememberNestedScrollInteropConnection())
+                    .nestedScroll(rememberNestedScrollInteropConnection()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (menuHandleState.visible) {
                 MenuBottomSheetHandle(
                     modifier = modifier,
                     onRequestDismiss = onRequestDismiss,
                     contentDescription = menuHandleState.contentDescription,
-                    isMenuDragBarDark = menuHandleState.useDarkBackground,
-                    cornerShape = cornerShape,
+                    isMenuDragBarDark = menuHandleState.useDarkBackground && !floatingChrome,
+                    cornerShape = panelShape,
                 )
             }
 
@@ -100,8 +115,7 @@ private fun MenuBottomSheetHandle(
                             Color.Transparent
                         },
                     shape = cornerShape,
-                )
-                .verticalScroll(rememberScrollState()),
+                ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BottomSheetHandle(

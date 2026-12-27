@@ -58,6 +58,7 @@ import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
 import mozilla.components.support.base.utils.MAX_URI_LENGTH
 import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
+import org.mozilla.fenix.ext.toShortUrl
 import org.mozilla.fenix.compose.TabThumbnail
 import org.mozilla.fenix.compose.swipeToDismissFade
 import org.mozilla.fenix.tabstray.TabsTrayTestTag
@@ -67,7 +68,7 @@ import org.mozilla.fenix.tabstray.telemetry.OnTabClose
 import org.mozilla.fenix.tabstray.telemetry.TabCloseType
 import org.mozilla.fenix.theme.FirefoxTheme
 
-private val TabHeaderFaviconSize = 12.dp
+private val TabHeaderFaviconSize = 18.dp
 
 /**
  * Tab grid item used to display a tab that supports clicks, long clicks, multiple selection, and media controls.
@@ -207,7 +208,7 @@ private fun TabContent(
 
                 Card(
                     modifier =
-                        Modifier.padding(
+                        Modifier.fillMaxWidth().weight(1f).padding(
                             start = FirefoxTheme.layout.space.static50,
                             end = FirefoxTheme.layout.space.static50,
                             bottom = FirefoxTheme.layout.space.static50,
@@ -247,12 +248,12 @@ private fun Header(
         Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static50))
 
         Text(
-            text = tab.title.take(MAX_URI_LENGTH),
+            text = tab.title.ifBlank { tab.url.toShortUrl() }.take(MAX_URI_LENGTH),
             modifier = Modifier.weight(1f),
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            style = FirefoxTheme.typography.caption,
+            style = FirefoxTheme.typography.body2,
         )
 
         Spacer(modifier = Modifier.width(FirefoxTheme.layout.space.static50))
@@ -355,6 +356,7 @@ private fun Thumbnail(
                 }
                 .fillMaxSize(),
         shape = thumbnailShape,
+        border = tablistItemThumbnailBorder,
     )
 }
 

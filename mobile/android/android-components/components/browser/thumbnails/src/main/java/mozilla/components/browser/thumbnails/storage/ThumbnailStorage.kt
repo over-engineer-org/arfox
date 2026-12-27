@@ -14,6 +14,8 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import mozilla.components.browser.thumbnails.R
 import mozilla.components.browser.thumbnails.utils.ThumbnailDiskCache
@@ -36,7 +38,7 @@ internal val privateDiskCache = ThumbnailDiskCache(isPrivate = true)
 /** Thumbnail storage layer which handles saving and loading the thumbnail from the disk cache. */
 class ThumbnailStorage(
     private val context: Context,
-    jobDispatcher: CoroutineDispatcher =
+    private val jobDispatcher: CoroutineDispatcher =
         Executors.newFixedThreadPool(
                 THREADS,
                 NamedThreadFactory("ThumbnailStorage"),
@@ -48,19 +50,25 @@ class ThumbnailStorage(
     private val maximumSize = context.pixelSizeFor(R.dimen.mozac_browser_thumbnails_maximum_size)
     private val scope = CoroutineScope(jobDispatcher)
 
+    // DiskLruCache serializes a single operation, not the order in which worker
+    // coroutines reach it. Keep mutations in submission order so a queued save
+    // cannot recreate a private thumbnail after its later removal/clear.
+    // Reads and decoding still use the existing worker pool and caller lifetime.
+    private val mutationDispatcher = jobDispatcher.limitedParallelism(1)
+
     init {
         privateDiskCache.clear(context)
     }
 
     /** Clears all the stored thumbnails in the disk cache. */
-    fun clearThumbnails(): Job = scope.launch {
+    fun clearThumbnails(): Job = scope.launch(mutationDispatcher) {
         logger.debug("Cleared all thumbnails from disk")
         sharedDiskCache.clear(context)
         privateDiskCache.clear(context)
     }
 
     /** Deletes the given thumbnail [Bitmap] from the disk cache with the provided session ID or url as its key. */
-    fun deleteThumbnail(sessionIdOrUrl: String, isPrivate: Boolean): Job = scope.launch {
+    fun deleteThumbnail(sessionIdOrUrl: String, isPrivate: Boolean): Job = scope.launch(mutationDispatcher) {
         logger.debug("Removed thumbnail from disk (sessionIdOrUrl = $sessionIdOrUrl)")
         if (isPrivate) {
             privateDiskCache.removeThumbnailData(context, sessionIdOrUrl)
@@ -69,22 +77,35 @@ class ThumbnailStorage(
         }
     }
 
-    /** Asynchronously loads a thumbnail [Bitmap] for the given [ImageLoadRequest]. */
+    /** Backwards-compatible deferred request used by existing view loaders. */
     fun loadThumbnail(request: ImageLoadRequest): Deferred<Bitmap?> = scope.async {
-        loadThumbnailInternal(request).also { loadedThumbnail ->
-            if (loadedThumbnail != null) {
-                logger.debug(
-                    "Loaded thumbnail from disk (id = ${request.id}, " +
-                        "generationId = ${loadedThumbnail.generationId})"
-                )
-            } else {
-                logger.debug("No thumbnail loaded (id = ${request.id})")
-            }
-        }
+        loadThumbnailForCaller(request)
     }
 
+    /**
+     * Load a thumbnail with the lifetime of the calling coroutine. The caller owns a delivered
+     * bitmap; a result abandoned before delivery is released here.
+     */
+    suspend fun loadThumbnailForCaller(request: ImageLoadRequest): Bitmap? =
+        loadOwnedThumbnail(
+            dispatcher = jobDispatcher,
+            releaseUndelivered = { bitmap -> bitmap?.recycle() },
+        ) {
+            loadThumbnailInternal(request).also { loadedThumbnail ->
+                if (loadedThumbnail != null) {
+                    logger.debug(
+                        "Loaded thumbnail from disk (id = ${request.id}, " +
+                            "generationId = ${loadedThumbnail.generationId})"
+                    )
+                } else {
+                    logger.debug("No thumbnail loaded (id = ${request.id})")
+                }
+            }
+        }
+
     @WorkerThread
-    private fun loadThumbnailInternal(request: ImageLoadRequest): Bitmap? {
+    private suspend fun loadThumbnailInternal(request: ImageLoadRequest): Bitmap? {
+        currentCoroutineContext().ensureActive()
         val desiredSize =
             DesiredSize(
                 targetSize = request.size,
@@ -100,6 +121,8 @@ class ThumbnailStorage(
                 sharedDiskCache.getThumbnailData(context, request)
             }
 
+        // A superseded request must not enter a potentially expensive blocking decode.
+        currentCoroutineContext().ensureActive()
         if (data != null) {
             return decoders.decode(data, desiredSize)
         }
@@ -108,7 +131,7 @@ class ThumbnailStorage(
     }
 
     /** Stores the given thumbnail [Bitmap] into the disk cache with the provided [ImageLoadRequest] as its key. */
-    fun saveThumbnail(request: ImageSaveRequest, bitmap: Bitmap): Job = scope.launch {
+    fun saveThumbnail(request: ImageSaveRequest, bitmap: Bitmap): Job = scope.launch(mutationDispatcher) {
         logger.debug("Saved thumbnail to disk (id = $request, " + "generationId = ${bitmap.generationId})")
         if (request.isPrivate) {
             privateDiskCache.putThumbnailBitmap(context, request, bitmap)

@@ -7,6 +7,8 @@ package mozilla.components.browser.thumbnails
 import android.content.Context
 import android.os.SystemClock
 import androidx.annotation.VisibleForTesting
+import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,9 +42,13 @@ class BrowserThumbnails(
 ) : LifecycleAwareFeature {
 
     private var scope: CoroutineScope? = null
+    private val captureGeneration = AtomicLong(0L)
 
     /** Starts observing the selected session to listen for when a session finishes loading. */
     override fun start() {
+        captureGeneration.incrementAndGet()
+        // A repeated start must not leave a prior load observer running beyond stop().
+        scope?.cancel()
         scope =
             store.flowScoped(dispatcher = dispatcher) { flow ->
                 flow
@@ -70,50 +76,87 @@ class BrowserThumbnails(
             item = BrowserThumbnailsFacts.Items.CAPTURE_ATTEMPTED,
             value = trigger,
         )
+        val generationToken = captureGeneration
+        val generation = generationToken.incrementAndGet()
         if (isLowOnMemory()) {
             emitCaptureResult(BrowserThumbnailsFacts.CaptureResults.LOW_MEMORY)
             return
         }
-        // Create a local reference to prevent capturing "this" in the lambda
-        // which would leak the context if the view is destroyed before the
-        // callback is invoked. This is a workaround for:
-        // https://bugzilla.mozilla.org/show_bug.cgi?id=1678364
+        // Keep only the store and weak owner references in the asynchronous callback,
+        // never the feature, context, view, or an outgoing tab's content/session.
         val store = this.store
+        val owner = store.state.selectedTab
+        val engineSession = owner?.engineState?.engineSession
+        if (owner == null || engineSession == null) {
+            emitCaptureResult(BrowserThumbnailsFacts.CaptureResults.NULL_BITMAP)
+            return
+        }
+        val ownerId = owner.id
+        val ownerSession = WeakReference(engineSession)
+        val ownerContent = WeakReference(owner.content)
+        val ownerEngineTimestamp = owner.engineState.timestamp
         val startedAt = SystemClock.elapsedRealtime()
-        engineView.captureThumbnail { bitmap ->
+        // The store can select a new tab before the EngineView attaches it. The bound API
+        // refuses to capture an outgoing compositor under that new tab's identity.
+        engineView.captureThumbnailForSession(engineSession) { bitmap ->
             emitCaptureDuration(SystemClock.elapsedRealtime() - startedAt)
             if (bitmap == null) {
                 emitCaptureResult(BrowserThumbnailsFacts.CaptureResults.NULL_BITMAP)
-                return@captureThumbnail
+                return@captureThumbnailForSession
             }
-            val tabId = store.state.selectedTabId ?: return@captureThumbnail
-            emitCaptureResult(BrowserThumbnailsFacts.CaptureResults.SUCCEEDED)
-            store.dispatch(ContentAction.UpdateThumbnailAction(tabId, bitmap))
+
+            // Store.dispatch uses this same monitor. Verify ownership and dispatch atomically
+            // so the middleware cannot write a stale bitmap under a different tab.
+            val accepted = synchronized(store) {
+                val selected = store.state.selectedTab
+                if (generationToken.get() != generation ||
+                    selected == null ||
+                    selected.id != ownerId ||
+                    selected.engineState.engineSession == null ||
+                    selected.engineState.engineSession !== ownerSession.get() ||
+                    selected.engineState.timestamp != ownerEngineTimestamp ||
+                    selected.content !== ownerContent.get()
+                ) {
+                    false
+                } else {
+                    store.dispatch(ContentAction.UpdateThumbnailAction(ownerId, bitmap))
+                    true
+                }
+            }
+
+            if (accepted) {
+                emitCaptureResult(BrowserThumbnailsFacts.CaptureResults.SUCCEEDED)
+            } else {
+                // The bound API transfers a fresh bitmap; no other owner has used it.
+                bitmap.recycle()
+            }
         }
-    }
-
-    private fun emitCaptureResult(result: String) {
-        emitBrowserThumbnailsFact(
-            action = Action.IMPLEMENTATION_DETAIL,
-            item = BrowserThumbnailsFacts.Items.CAPTURE_RESULT,
-            value = result,
-        )
-    }
-
-    private fun emitCaptureDuration(durationMs: Long) {
-        emitBrowserThumbnailsFact(
-            action = Action.IMPLEMENTATION_DETAIL,
-            item = BrowserThumbnailsFacts.Items.CAPTURE_DURATION,
-            metadata = mapOf(BrowserThumbnailsFacts.MetadataKeys.DURATION_MS to durationMs),
-        )
     }
 
     /** Stops observing the selected session. */
     override fun stop() {
+        captureGeneration.incrementAndGet()
         scope?.cancel()
+        scope = null
     }
 
     @VisibleForTesting internal var testLowMemory = false
 
     private fun isLowOnMemory() = testLowMemory || context.isOSOnLowMemory()
+}
+
+private fun emitCaptureResult(result: String) {
+    emitBrowserThumbnailsFact(
+        action = Action.IMPLEMENTATION_DETAIL,
+        item = BrowserThumbnailsFacts.Items.CAPTURE_RESULT,
+        value = result,
+    )
+}
+
+private fun emitCaptureDuration(durationMs: Long) {
+    emitBrowserThumbnailsFact(
+        action = Action.IMPLEMENTATION_DETAIL,
+        item = BrowserThumbnailsFacts.Items.CAPTURE_DURATION,
+        metadata = mapOf(BrowserThumbnailsFacts.MetadataKeys.DURATION_MS to durationMs),
+    )
 }

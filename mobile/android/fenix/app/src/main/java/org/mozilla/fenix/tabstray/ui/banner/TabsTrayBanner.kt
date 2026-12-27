@@ -6,8 +6,10 @@ package org.mozilla.fenix.tabstray.ui.banner
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -30,14 +32,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
@@ -74,6 +81,8 @@ private val RowHeight = 48.dp
 /**
  * Top-level UI for displaying the banner in [TabsTray].
  *
+ * @param showPageNavigation Whether this banner owns the deck destinations (compact layout).
+ * @param headerAction The native overflow action, placed alongside the current page title.
  * @param state The current snapshot of [TabsTrayState].
  * @param onAction Invoked to pass upwards a [TabsTrayAction] in response to a UI event.
  * @param onTabPageIndicatorClicked Invoked when the user clicks on a tab page indicator.
@@ -103,6 +112,8 @@ fun TabsTrayBanner(
     onTabsTrayPbmLockedDismiss: () -> Unit,
     onTabAutoCloseBannerDismiss: () -> Unit,
     onTabAutoCloseBannerShown: () -> Unit,
+    showPageNavigation: Boolean = true,
+    headerAction: @Composable () -> Unit = {},
 ) {
     val isInMultiSelectMode by
         remember(state.mode) {
@@ -149,23 +160,20 @@ fun TabsTrayBanner(
                 onAddToTabGroup = { onAction(TabGroupAction.AddToTabGroup) },
             )
         } else {
-            Text(
-                text = stringResource(R.string.arfox_tab_deck_title),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                style = FirefoxTheme.typography.headline6,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            TabPageBanner(
-                selectedPage = state.selectedPage,
-                normalTabCount = state.normalTabsState.tabCount,
-                privateTabCount = state.privateBrowsing.tabs.size,
-                shouldShowTabGroupsPage = state.config.tabGroupsEnabled,
-                tabGroupCount = state.tabGroupState.groups.size,
-                shouldShowTabGroupBadge = state.shouldShowTabGroupBadge,
-                syncedTabCount = syncedTabCount,
-                onTabPageIndicatorClicked = onTabPageIndicatorClicked,
-                hasTabDataLoaded = state.hasTabDataLoaded,
-            )
+            TabDeckHeader(state.selectedPage, headerAction)
+            if (showPageNavigation) {
+                TabPageBanner(
+                    selectedPage = state.selectedPage,
+                    normalTabCount = state.normalTabsState.tabCount,
+                    privateTabCount = state.privateBrowsing.tabs.size.takeUnless { state.privateBrowsing.isLocked },
+                    shouldShowTabGroupsPage = state.config.tabGroupsEnabled,
+                    tabGroupCount = state.tabGroupState.groups.size,
+                    shouldShowTabGroupBadge = state.shouldShowTabGroupBadge,
+                    syncedTabCount = syncedTabCount,
+                    onTabPageIndicatorClicked = onTabPageIndicatorClicked,
+                    hasTabDataLoaded = state.hasTabDataLoaded,
+                )
+            }
         }
 
         when {
@@ -211,12 +219,37 @@ fun TabsTrayBanner(
     }
 }
 
+/** Visible title and independently reachable menu; used in both compact and rail layouts. */
+@Composable
+internal fun TabDeckHeader(page: Page, headerAction: @Composable () -> Unit) {
+    val title = when (page) {
+        Page.NormalTabs -> R.string.arfox_tab_deck_title
+        Page.PrivateTabs -> R.string.content_description_private_browsing
+        Page.TabGroups -> R.string.arfox_tab_groups
+        Page.SyncedTabs -> R.string.arfox_tab_synced
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .padding(start = 20.dp, end = 12.dp)
+            .testTag("ARFOX_TRAY_HEADER"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(title),
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { heading() },
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        headerAction()
+    }
+}
+
 /**
  * Banner displayed when in [Mode.Normal].
  *
  * @param selectedPage The currently-active tab [Page].
  * @param normalTabCount The amount of open Normal tabs.
- * @param privateTabCount The amount of open Private tabs.
+ * @param privateTabCount The amount of open private tabs, or null if private browsing is locked.
  * @param shouldShowTabGroupsPage Whether to show the tab groups page.
  * @param tabGroupCount The amount of tab groups.
  * @param shouldShowTabGroupBadge Whether to show the new-content badge on the tab groups page button.
@@ -230,7 +263,7 @@ fun TabsTrayBanner(
 private fun TabPageBanner(
     selectedPage: Page,
     normalTabCount: Int,
-    privateTabCount: Int,
+    privateTabCount: Int?,
     shouldShowTabGroupsPage: Boolean,
     tabGroupCount: Int,
     shouldShowTabGroupBadge: Boolean,
@@ -244,7 +277,11 @@ private fun TabPageBanner(
             shouldShowTabGroupsPage = shouldShowTabGroupsPage,
         )
 
-    Surface(color = ardiaPanelColor()) {
+    Surface(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = ardiaPanelColor(),
+    ) {
         PrimaryTabRow(
             selectedTabIndex = selectedTabIndex,
             modifier = Modifier.fillMaxWidth().windowInsetsPadding(insets = TopAppBarDefaults.windowInsets),
@@ -288,7 +325,7 @@ private fun TabPageBanner(
 private fun TabPageBannerTabs(
     selectedPage: Page,
     normalTabCount: Int,
-    privateTabCount: Int,
+    privateTabCount: Int?,
     shouldShowTabGroupsPage: Boolean,
     tabGroupCount: Int,
     shouldShowTabGroupBadge: Boolean,
@@ -297,10 +334,11 @@ private fun TabPageBannerTabs(
     onTabPageIndicatorClicked: (Page) -> Unit,
 ) {
     val privateTabDescription =
-        stringResource(
-            id = R.string.tabs_header_private_tabs_counter_title,
-            privateTabCount.toString(),
-        )
+        if (privateTabCount == null) {
+            stringResource(R.string.content_description_private_browsing)
+        } else {
+            stringResource(R.string.tabs_header_private_tabs_counter_title, privateTabCount.toString())
+        }
     val normalTabDescription =
         stringResource(
             id = R.string.tabs_header_normal_tabs_counter_title,
@@ -322,6 +360,7 @@ private fun TabPageBannerTabs(
         selected = selectedPage == Page.PrivateTabs,
         testTag = TabsTrayTestTag.PRIVATE_TABS_PAGE_BUTTON,
         contentDescription = privateTabDescription,
+        label = stringResource(R.string.arfox_tab_private),
         onClick = { onTabPageIndicatorClicked(Page.PrivateTabs) },
     ) {
         Icon(painterResource(iconsR.drawable.mozac_ic_private_mode_24), null)
@@ -331,6 +370,7 @@ private fun TabPageBannerTabs(
         selected = selectedPage == Page.NormalTabs,
         testTag = TabsTrayTestTag.NORMAL_TABS_PAGE_BUTTON,
         contentDescription = normalTabDescription,
+        label = stringResource(R.string.arfox_tab_open),
         onClick = { onTabPageIndicatorClicked(Page.NormalTabs) },
     ) {
         TabCounter(
@@ -344,6 +384,7 @@ private fun TabPageBannerTabs(
             selected = selectedPage == Page.TabGroups,
             testTag = TabsTrayTestTag.TAB_GROUPS_PAGE_BUTTON,
             contentDescription = tabGroupsDescription,
+            label = stringResource(R.string.arfox_tab_groups),
             onClick = { onTabPageIndicatorClicked(Page.TabGroups) },
         ) {
             BadgedIcon(
@@ -358,6 +399,7 @@ private fun TabPageBannerTabs(
         selected = selectedPage == Page.SyncedTabs,
         testTag = TabsTrayTestTag.SYNCED_TABS_PAGE_BUTTON,
         contentDescription = syncedTabDescription,
+        label = stringResource(R.string.arfox_tab_synced),
         onClick = { onTabPageIndicatorClicked(Page.SyncedTabs) },
     ) {
         Icon(painterResource(iconsR.drawable.mozac_ic_sync_tabs_24), null)
@@ -369,6 +411,7 @@ private fun BannerTab(
     selected: Boolean,
     testTag: String,
     contentDescription: String,
+    label: String,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -376,11 +419,20 @@ private fun BannerTab(
         selected = selected,
         onClick = onClick,
         modifier =
-            Modifier.testTag(testTag).semantics { this.contentDescription = contentDescription }.height(RowHeight),
+            Modifier.testTag(testTag).semantics { this.contentDescription = contentDescription }
+                .heightIn(min = 56.dp).padding(vertical = 6.dp),
         selectedContentColor = MaterialTheme.colorScheme.onSurface,
         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
         content()
+        Text(
+            text = label,
+            modifier = Modifier.clearAndSetSemantics {},
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelSmall,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -449,6 +501,7 @@ private fun MultiSelectBanner(
             IconButton(
                 onClick = onExitSelectModeClick,
                 contentDescription = stringResource(id = R.string.tab_tray_close_multiselect_content_description),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     painter = painterResource(id = iconsR.drawable.mozac_ic_back_24),
@@ -461,6 +514,7 @@ private fun MultiSelectBanner(
                 onClick = onBookmarkSelectedTabsClick,
                 contentDescription =
                     stringResource(id = R.string.tab_manager_multiselect_menu_item_bookmark_content_description),
+                modifier = Modifier.size(48.dp),
                 enabled = buttonsEnabled,
             ) {
                 Icon(
@@ -473,6 +527,7 @@ private fun MultiSelectBanner(
                 onClick = onCloseSelectedTabsClick,
                 contentDescription =
                     stringResource(id = R.string.tab_manager_multiselect_menu_item_close_content_description),
+                modifier = Modifier.size(48.dp),
                 enabled = buttonsEnabled,
             ) {
                 Icon(
@@ -484,7 +539,7 @@ private fun MultiSelectBanner(
             IconButton(
                 onClick = { showMenu = true },
                 contentDescription = stringResource(id = R.string.tab_tray_multiselect_menu_content_description),
-                modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
+                modifier = Modifier.size(48.dp).testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
                 enabled = buttonsEnabled,
             ) {
                 DropdownMenu(

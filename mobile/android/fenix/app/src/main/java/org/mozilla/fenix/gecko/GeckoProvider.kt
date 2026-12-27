@@ -22,6 +22,7 @@ import org.mozilla.fenix.Config
 import org.mozilla.fenix.components.appstate.AppAction
 import org.mozilla.fenix.ext.components
 import org.mozilla.fenix.nimbus.FxNimbus
+import org.mozilla.fenix.utils.Settings
 import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.GeckoRuntimeSettings
 
@@ -127,8 +128,7 @@ object GeckoProvider {
                         safeBrowsingRealTimeSimulationNegativeCacheTTLSec = 300,
                     )
                 )
-                .consoleOutput(context.components.settings.enableGeckoLogs)
-                .debugLogging(Config.channel.isDebug || context.components.settings.enableGeckoLogs)
+                .withGeckoLogging(context.components.settings)
                 .aboutConfigEnabled(Config.channel.isBeta || Config.channel.isNightlyOrDebug)
                 .extensionsProcessEnabled(true)
                 .extensionsWebAPIEnabled(true)
@@ -149,4 +149,13 @@ object GeckoProvider {
 
         return builder.build()
     }
+}
+
+/**
+ * Both Gecko logging switches follow one explicit, persisted preference, independently of the build channel.
+ * The existing developer settings switch restarts the app when changed.
+ */
+internal fun GeckoRuntimeSettings.Builder.withGeckoLogging(settings: Settings): GeckoRuntimeSettings.Builder {
+    val enabled = settings.enableGeckoLogs
+    return consoleOutput(enabled).debugLogging(enabled)
 }

@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.semantics.CollectionItemInfo
@@ -74,6 +75,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -130,6 +132,7 @@ import org.mozilla.fenix.tabstray.ui.tabitems.tabGridColumnCount
 import org.mozilla.fenix.tabstray.ui.tabitems.tabGroupEntranceAnimation
 import org.mozilla.fenix.tabstray.ui.tabitems.tabItemGroupListInteractionAnimation
 import org.mozilla.fenix.tabstray.ui.tabitems.tabListItemShapeStyling
+import org.mozilla.fenix.tabstray.ui.tabstray.LocalArfoxTabManagerInsetsConsumed
 import org.mozilla.fenix.theme.FirefoxTheme
 import org.mozilla.fenix.trackingprotection.TrackersBlockedCard
 
@@ -556,7 +559,12 @@ private fun ReorderableTabGrid(
     val gridState = rememberLazyGridState()
     val tabGridBottomPadding = dimensionResource(id = R.dimen.tab_tray_grid_bottom_padding)
     val spacing = FirefoxTheme.layout.space.static200
-    val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarPadding = if (LocalArfoxTabManagerInsetsConsumed.current) {
+        // The fullscreen deck viewport already excludes the navigation bar.
+        0.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    }
 
     TabLayoutScrollHelper(
         state = gridState,
@@ -595,6 +603,7 @@ private fun ReorderableTabGrid(
 
     BoxWithConstraints {
         val columns = numberOfGridColumns
+        val thumbnailSize = thumbnailSizePx(contentPadding, columns)
         LazyVerticalGrid(
             columns = GridCells.Fixed(count = columns),
             modifier =
@@ -634,7 +643,7 @@ private fun ReorderableTabGrid(
                 ReorderableTabGridItemContent(
                     tabsTrayItem = tab,
                     gridIndex = gridIndex,
-                    thumbnailSizePx = thumbnailSizePx,
+                    thumbnailSizePx = thumbnailSize,
                     hasHeader = header != null,
                     isInMultiSelectMode = isInMultiSelectMode,
                     focusEnabled = focusEnabled,
@@ -691,7 +700,12 @@ private fun InteractableTabGrid(
     val gridState = rememberLazyGridState()
     val tabGridBottomPadding = dimensionResource(id = R.dimen.tab_tray_grid_bottom_padding)
     val spacing = FirefoxTheme.layout.space.static200
-    val navigationBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val navigationBarPadding = if (LocalArfoxTabManagerInsetsConsumed.current) {
+        // The fullscreen deck viewport already excludes the navigation bar.
+        0.dp
+    } else {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    }
 
     TabLayoutScrollHelper(
         state = gridState,
@@ -745,6 +759,7 @@ private fun InteractableTabGrid(
                 .drawVerticalReorderIndicator(gridInteractionState = gridInteractionState)
     ) {
         val columns = numberOfGridColumns
+        val thumbnailSize = thumbnailSizePx(contentPadding, columns)
         val collectionSemantics =
             TabCollectionSemantics(
                 itemCount = tabs.size + if (showOnboardingCardInGrid) columns else 0,
@@ -791,7 +806,7 @@ private fun InteractableTabGrid(
                 InteractableTabGridItemContent(
                     tabsTrayItem = tab,
                     gridIndex = gridIndex,
-                    thumbnailSizePx = thumbnailSizePx,
+                    thumbnailSizePx = thumbnailSize,
                     hasHeader = header != null,
                     isInMultiSelectMode = isInMultiSelectMode,
                     focusEnabled = focusEnabled,
@@ -1079,17 +1094,37 @@ private fun LazyGridItemScope.InteractableTabGridItemContent(
 internal val horizontalGridPadding: Dp
     @ReadOnlyComposable @Composable get() = FirefoxTheme.layout.space.static200
 
-private val BoxWithConstraintsScope.thumbnailSizePx: Int
-    @Composable
-    @ReadOnlyComposable
-    get() {
-        val columns = numberOfGridColumns
-        val density = LocalDensity.current
-        val totalSpacing = horizontalGridPadding * (columns - 1) + FirefoxTheme.layout.space.static50 * columns * 2
-        val thumbnailWidth = constraints.maxWidth - with(density) { totalSpacing.roundToPx() }
-        val thumbnailHeight = (thumbnailWidth / gridItemAspectRatio).toInt()
-        return max(thumbnailWidth, thumbnailHeight)
-    }
+/** Request a per-cell image rather than decoding a viewport-sized bitmap for every grid item. */
+@Composable
+@ReadOnlyComposable
+private fun BoxWithConstraintsScope.thumbnailSizePx(contentPadding: PaddingValues, columns: Int): Int {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val horizontalPadding = contentPadding.calculateLeftPadding(direction) +
+        contentPadding.calculateRightPadding(direction)
+    return thumbnailRequestSizePx(
+        viewportWidthPx = constraints.maxWidth,
+        columns = columns,
+        sidePaddingPx = with(density) { horizontalPadding.roundToPx() },
+        gapPx = with(density) { horizontalGridPadding.roundToPx() },
+        aspectRatio = gridItemAspectRatio,
+    )
+}
+
+/** Conservative upper bound on a single card's preview dimensions. */
+@VisibleForTesting
+internal fun thumbnailRequestSizePx(
+    viewportWidthPx: Int,
+    columns: Int,
+    sidePaddingPx: Int,
+    gapPx: Int,
+    aspectRatio: Float,
+): Int {
+    require(columns > 0 && aspectRatio > 0f)
+    val totalWidth = (viewportWidthPx - sidePaddingPx - gapPx * (columns - 1)).coerceAtLeast(columns)
+    val cellWidth = ceil(totalWidth.toDouble() / columns).toInt()
+    return max(cellWidth, ceil(cellWidth / aspectRatio).toInt())
+}
 
 @Composable
 @Suppress("LongParameterList")

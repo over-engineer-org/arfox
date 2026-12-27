@@ -268,6 +268,47 @@ class TabsTrayStoreReducerTest {
     }
 
     @Test
+    fun `WHEN tab search destination is double tapped THEN only one search entry exists`() {
+        val opened = TabsTrayReducer.reduce(TabsTrayState(), TabsTrayAction.TabSearchClicked)
+        assertEquals(opened, TabsTrayReducer.reduce(opened, TabsTrayAction.TabSearchClicked))
+    }
+
+    @Test
+    fun `WHEN private tray is locked THEN stale search action does not add destination`() {
+        val initial = TabsTrayState(
+            selectedPage = Page.PrivateTabs,
+            privateBrowsing = TabsTrayState.PrivateBrowsingState(isLocked = true),
+        )
+        assertEquals(initial, TabsTrayReducer.reduce(initial, TabsTrayAction.TabSearchClicked))
+    }
+
+    @Test
+    fun `WHEN active search receives tab storage update THEN closed results are removed`() {
+        val closed = createTab(url = "https://mozilla.org/closed", id = "closed")
+        val retained = createTab(url = "https://mozilla.org/retained", id = "retained")
+        val initial = TabsTrayState(
+            normalTabsState = TabsTrayState.NormalTabsState(items = listOf(closed, retained)),
+            tabSearchState = TabSearchState(query = "mozilla", searchResults = listOf(closed, retained), requestId = 9),
+            backStack = listOf(TabManagerNavDestination.Root, TabManagerNavDestination.TabSearch),
+        )
+        val update = TabStorageUpdate(
+            selectedTabId = retained.id,
+            normalItems = listOf(retained),
+            normalTabCount = 1,
+            selectedNormalItemIndex = 0,
+            inactiveTabs = emptyList(),
+            privateTabs = emptyList(),
+            selectedPrivateItemIndex = 0,
+            tabGroups = emptyList(),
+            tabGroupsEnabled = false,
+        )
+        val result = TabsTrayReducer.reduce(initial, TabsTrayAction.TabDataUpdateReceived(update))
+
+        assertEquals(listOf(retained), result.tabSearchState.searchResults)
+        assertEquals(9L, result.tabSearchState.requestId)
+    }
+
+    @Test
     fun `GIVEN the synced tab header is expanded WHEN the synced tabs header is toggled THEN the synced tabs header is collapsed`() {
         val syncedTabs = getFakeSyncedTabList()
         val initialState =
@@ -334,7 +375,7 @@ class TabsTrayStoreReducerTest {
 
         val expectedState =
             inSearchState.copy(
-                tabSearchState = TabSearchState(),
+                tabSearchState = TabSearchState(requestId = inSearchState.tabSearchState.requestId + 1),
                 backStack = listOf(TabManagerNavDestination.Root),
             )
 

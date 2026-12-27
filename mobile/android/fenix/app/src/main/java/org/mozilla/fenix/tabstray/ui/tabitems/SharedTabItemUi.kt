@@ -91,7 +91,7 @@ val thumbnailShape: Shape
         )
 
 // The touch target size of a tab's header icon
-val TabHeaderIconTouchTargetSize = 40.dp
+val TabHeaderIconTouchTargetSize = 48.dp
 
 val TabListFirstItemShape: Shape
     @Composable
@@ -276,7 +276,7 @@ fun TabGroupMenuButton(
             showDropdownMenu = true
         },
         contentDescription = stringResource(R.string.tab_group_three_dot_button_content_description),
-        modifier = modifier.testTag(TabsTrayTestTag.TAB_GROUP_THREE_DOT_BUTTON),
+        modifier = modifier.size(TabHeaderIconTouchTargetSize).testTag(TabsTrayTestTag.TAB_GROUP_THREE_DOT_BUTTON),
         colors = IconButtonDefaults.iconButtonColors(contentColor = LocalContentColor.current),
     ) {
         Icon(
@@ -406,7 +406,7 @@ fun tabItemConditionalBorder(selectionState: TabsTrayItemSelectionState): Border
     return if (selectionState.isFocused && selectionState.focusEnabled) {
         tabItemBorderFocused()
     } else {
-        null
+        BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

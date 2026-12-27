@@ -5,6 +5,7 @@
 package org.mozilla.fenix.components.menu
 
 import kotlin.test.assertNotNull
+import mozilla.components.browser.state.state.createTab
 import mozilla.components.compose.menu.store.MenuState as CustomizableMenuState
 import mozilla.components.compose.menu.store.MenuStore as CustomizableMenuStore
 import mozilla.components.feature.addons.Addon
@@ -284,6 +285,16 @@ class MenuTelemetryMiddlewareTest {
     }
 
     @Test
+    fun `WHEN sharing using a bound page row THEN record the same native click metric`() {
+        val store = createStore()
+        val tab = createTab(url = "https://example.invalid/private?fixture=alpha", id = "synthetic", private = true)
+
+        store.dispatch(ArfoxBoundPageEvent(MenuAction.Navigate.Share, ArfoxPageActionOwner.from(tab)))
+
+        assertTelemetryRecorded(Events.browserMenuAction, item = "share")
+    }
+
+    @Test
     fun `WHEN navigating to the share sheet in custom tab THEN record the share custom tab telemetry`() {
         val store = createStore(accessPoint = MenuAccessPoint.External)
         assertNull(Events.browserMenuAction.testGetValue())
@@ -358,6 +369,16 @@ class MenuTelemetryMiddlewareTest {
         assertNull(Events.browserMenuAction.testGetValue())
 
         store.dispatch(MenuAction.FindInPage)
+
+        assertTelemetryRecorded(Events.browserMenuAction, item = "find_in_page")
+    }
+
+    @Test
+    fun `WHEN finding using a bound page row THEN record the same native click metric`() {
+        val store = createStore()
+        val tab = createTab(url = "https://example.invalid/private?fixture=alpha", id = "synthetic", private = true)
+
+        store.dispatch(ArfoxBoundPageEvent(MenuAction.FindInPage, ArfoxPageActionOwner.from(tab)))
 
         assertTelemetryRecorded(Events.browserMenuAction, item = "find_in_page")
     }

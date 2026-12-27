@@ -17,10 +17,12 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.spyk
 import io.mockk.verify
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,6 +40,7 @@ import mozilla.components.browser.state.action.PictureInPictureAction
 import mozilla.components.browser.state.action.ShareResourceAction
 import mozilla.components.browser.state.action.TabListAction.AddTabAction
 import mozilla.components.browser.state.action.TabListAction.RemoveTabAction
+import mozilla.components.browser.state.action.TabListAction.SelectTabAction
 import mozilla.components.browser.state.action.TrackingProtectionAction
 import mozilla.components.browser.state.action.TranslationsAction.SetEngineSupportedAction
 import mozilla.components.browser.state.engine.EngineMiddleware
@@ -49,6 +52,7 @@ import mozilla.components.browser.state.state.ContentState
 import mozilla.components.browser.state.state.MediaSessionState
 import mozilla.components.browser.state.state.PictureInPictureSession
 import mozilla.components.browser.state.state.PictureInPictureWindowState
+import mozilla.components.browser.state.state.ReaderState
 import mozilla.components.browser.state.state.SearchState
 import mozilla.components.browser.state.state.SecurityInfo
 import mozilla.components.browser.state.state.TabSessionState
@@ -71,6 +75,7 @@ import mozilla.components.compose.browser.toolbar.concept.PageOrigin.Companion.C
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin.Companion.PageOriginContextualMenuInteractions.CopyToClipboardClicked
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin.Companion.PageOriginContextualMenuInteractions.LoadFromClipboardClicked
 import mozilla.components.compose.browser.toolbar.concept.PageOrigin.Companion.PageOriginContextualMenuInteractions.PasteFromClipboardClicked
+import mozilla.components.compose.browser.toolbar.store.BrowserDisplayToolbarAction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarAction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -82,6 +87,7 @@ import mozilla.components.compose.browser.toolbar.store.BrowserToolbarMenuItem.B
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarMenuItem.BrowserToolbarMenuButton.Icon.DrawableResIcon
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarMenuItem.BrowserToolbarMenuButton.Text.StringResText
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarMenuItem.BrowserToolbarMenuDivider
+import mozilla.components.compose.browser.toolbar.store.BrowserToolbarState
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.compose.browser.toolbar.store.ProgressBarConfig
 import mozilla.components.concept.engine.Engine
@@ -90,6 +96,7 @@ import mozilla.components.concept.engine.EngineSession.LoadUrlFlags
 import mozilla.components.concept.engine.ipprotection.ProxyState
 import mozilla.components.concept.engine.ipprotection.ServiceState
 import mozilla.components.concept.engine.media.PictureInPictureVideoDetails
+import mozilla.components.concept.engine.permission.SitePermissions
 import mozilla.components.concept.engine.permission.SitePermissionsStorage
 import mozilla.components.concept.engine.prompt.ShareData
 import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
@@ -410,6 +417,88 @@ class BrowserToolbarMiddlewareTest {
                 pageOrigin.copy(url = ""),
                 toolbarStore.state.displayState.pageOrigin,
             )
+        }
+
+    @Test
+    fun `GIVEN the same URL WHEN search terms or selected tab change THEN display the current terms`() =
+        runTest(testDispatcher) {
+            val url = "https://example.com"
+            val first = createTab(url).let { it.copy(content = it.content.copy(searchTerms = "first terms")) }
+            val second = createTab(url).let { it.copy(content = it.content.copy(searchTerms = "second terms")) }
+            val browserStore =
+                BrowserStore(
+                    BrowserState(
+                        tabs = listOf(first, second),
+                        selectedTabId = first.id,
+                    )
+                )
+            val publicSuffixList: PublicSuffixList = mockk {
+                every { getPublicSuffixPlusOne("example.com") } returns CompletableDeferred<String?>("example.com")
+            }
+            val toolbarStore =
+                buildStore(buildMiddleware(browserStore = browserStore, publicSuffixList = publicSuffixList))
+            assertEquals("first terms", toolbarStore.state.displayState.pageOrigin.url?.toString())
+
+            browserStore.dispatch(ContentAction.UpdateSearchTermsAction(first.id, "updated terms"))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals("updated terms", toolbarStore.state.displayState.pageOrigin.url?.toString())
+
+            browserStore.dispatch(SelectTabAction(second.id))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals("second terms", toolbarStore.state.displayState.pageOrigin.url?.toString())
+        }
+
+    @Test
+    fun `GIVEN delayed origin formatting WHEN another tab and cover become current THEN reject stale origin completion`() =
+        runTest(testDispatcher) {
+            val first = createTab("https://slow.example.com", private = true)
+            val second = createTab("https://current.example.org", private = false)
+            val browserStore =
+                BrowserStore(
+                    BrowserState(
+                        tabs = listOf(first, second),
+                        selectedTabId = first.id,
+                    )
+                )
+            val browserScreenStore = buildBrowserScreenStore()
+            val browsingModeManager = SimpleBrowsingModeManager(Private)
+            val pendingDomain = CompletableDeferred<String?>()
+            val completedDomain = CompletableDeferred<String?>("example.org")
+            val publicSuffixList: PublicSuffixList = mockk {
+                every { getPublicSuffixPlusOne("slow.example.com") } returns pendingDomain
+                every { getPublicSuffixPlusOne("current.example.org") } returns completedDomain
+            }
+            val toolbarStore =
+                buildStore(
+                    buildMiddleware(
+                        browserStore = browserStore,
+                        browserScreenStore = browserScreenStore,
+                        publicSuffixList = publicSuffixList,
+                        browsingModeManager = browsingModeManager,
+                    )
+                )
+            verify { publicSuffixList.getPublicSuffixPlusOne("slow.example.com") }
+            assertFalse(pendingDomain.isCompleted)
+
+            browsingModeManager.mode = Normal
+            browserStore.dispatch(SelectTabAction(second.id))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals("current.example.org", toolbarStore.state.displayState.pageOrigin.url?.toString())
+
+            browserScreenStore.dispatch(BrowserScreenAction.TabReloadCoverVisibilityUpdated(true))
+            testDispatcher.scheduler.advanceUntilIdle()
+            val coveredOrigin =
+                "${testContext.getText(R.string.browser_toolbar_cached_page_indicator)} | current.example.org"
+            assertEquals(coveredOrigin, toolbarStore.state.displayState.pageOrigin.url?.toString())
+
+            // The old private page's formatting completes after the new normal page is visible.
+            pendingDomain.complete("example.com")
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(coveredOrigin, toolbarStore.state.displayState.pageOrigin.url?.toString())
+
+            browserScreenStore.dispatch(BrowserScreenAction.TabReloadCoverVisibilityUpdated(false))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals("current.example.org", toolbarStore.state.displayState.pageOrigin.url?.toString())
         }
 
     @Test
@@ -841,6 +930,80 @@ class BrowserToolbarMiddlewareTest {
     }
 
     @Test
+    @Config(sdk = [30])
+    fun `GIVEN inactive Reader View with stale URL WHEN copying THEN copy the current private page sensitively`() {
+        val currentTab =
+            createTab(
+                url = "https://current.example",
+                private = true,
+                readerState = ReaderState(active = false, activeUrl = "https://previous.example"),
+            )
+        val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        verify(exactly = 1) { clipboard.sensitiveText = "https://current.example" }
+        verify(exactly = 0) { clipboard.text = any() }
+        verify { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNotNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN active Reader View with an article URL WHEN copying THEN copy the original article sensitively`() {
+        val currentTab =
+            createTab(
+                url = "moz-extension://reader/index.html",
+                private = true,
+                readerState = ReaderState(active = true, activeUrl = "https://article.example"),
+            )
+        val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        verify(exactly = 1) { clipboard.sensitiveText = "https://article.example" }
+        verify(exactly = 0) { clipboard.text = any() }
+        verify { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNotNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN active Reader View without article URL WHEN copying THEN do not copy or notify`() {
+        val clipboard = ClipboardHandler(testContext).also { it.text = "existing" }
+        val currentTab =
+            createTab(
+                url = "moz-extension://reader/index.html",
+                private = true,
+                readerState = ReaderState(active = true),
+            )
+        val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore, clipboard = clipboard))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        assertEquals("existing", clipboard.text)
+        verify(exactly = 0) { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN no selected tab WHEN copying THEN leave clipboard and notifications unchanged`() {
+        val clipboard = ClipboardHandler(testContext).also { it.text = "existing" }
+        val browserStore = BrowserStore(BrowserState())
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore, clipboard = clipboard))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        assertEquals("existing", clipboard.text)
+        verify(exactly = 0) { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
     fun `WHEN choosing to paste from clipboard THEN start a new search with the current clipboard text`() {
         val queryText = "test"
         val clipboard =
@@ -1190,6 +1353,101 @@ class BrowserToolbarMiddlewareTest {
                 ),
                 toolbarStore.state.displayState.progressBarConfig,
             )
+        }
+
+    @Test
+    fun `GIVEN unchanged history WHEN selected progress or background tab content changes THEN do not rebuild navigation actions`() =
+        runTest(testDispatcher) {
+            settings.shouldUseBottomToolbar = true
+            settings.toolbarSimpleShortcutKey = ShortcutType.BACK.value
+            settings.toolbarExpandedShortcutKey = ShortcutType.BACK.value
+            val currentTab = createTab("https://example.com")
+            val backgroundTab = createTab("https://example.org")
+            val browserStore =
+                BrowserStore(
+                    BrowserState(
+                        tabs = listOf(currentTab, backgroundTab),
+                        selectedTabId = currentTab.id,
+                    )
+                )
+            val capturedActions = mutableListOf<BrowserToolbarAction>()
+            val capture: Middleware<BrowserToolbarState, BrowserToolbarAction> = { _, next, action ->
+                capturedActions.add(action)
+                next(action)
+            }
+            val toolbarStore =
+                BrowserToolbarStore(
+                    middleware = listOf(
+                        capture,
+                        buildMiddleware(browserStore = browserStore, isWideScreen = { true }),
+                    )
+                )
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(3, toolbarStore.state.displayState.browserActionsStart.size)
+            capturedActions.clear()
+
+            browserStore.dispatch(UpdateProgressAction(currentTab.id, 50))
+            testDispatcher.scheduler.advanceUntilIdle()
+            browserStore.dispatch(ContentAction.UpdateTitleAction(backgroundTab.id, "Background title"))
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            assertEquals(50, toolbarStore.state.displayState.progressBarConfig?.progress)
+            assertTrue(capturedActions.any { it is BrowserDisplayToolbarAction.UpdateProgressBarConfig })
+            assertFalse(capturedActions.any { it is BrowserDisplayToolbarAction.BrowserActionsStartUpdated })
+            assertFalse(capturedActions.any { it is BrowserDisplayToolbarAction.BrowserActionsEndUpdated })
+            assertFalse(capturedActions.any { it is BrowserDisplayToolbarAction.NavigationActionsUpdated })
+        }
+
+    @Test
+    fun `GIVEN navigation controls WHEN history story URL or selected tab changes THEN preserve native actions`() =
+        runTest(testDispatcher) {
+            settings.shouldUseBottomToolbar = true
+            val url = "https://example.com"
+            val first = createTab(url)
+            val second = createTab(url.markAsOpenedFromHomeScreen()).copy(restored = true)
+            val browserStore =
+                BrowserStore(
+                    BrowserState(
+                        tabs = listOf(first, second),
+                        selectedTabId = first.id,
+                    )
+                )
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore, isWideScreen = { true }))
+            fun back() = toolbarStore.state.displayState.browserActionsStart[0] as ActionButtonRes
+            fun forward() = toolbarStore.state.displayState.browserActionsStart[1] as ActionButtonRes
+
+            assertEquals(ActionButton.State.DISABLED, back().state)
+            assertEquals(ActionButton.State.DISABLED, forward().state)
+            browserStore.dispatch(ContentAction.UpdateBackNavigationStateAction(first.id, true))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(ActionButton.State.DEFAULT, back().state)
+            browserStore.dispatch(ContentAction.UpdateForwardNavigationStateAction(first.id, true))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(ActionButton.State.DEFAULT, forward().state)
+
+            browserStore.dispatch(ContentAction.UpdateBackNavigationStateAction(first.id, false))
+            browserStore.dispatch(ContentAction.UpdateForwardNavigationStateAction(first.id, false))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(ActionButton.State.DISABLED, back().state)
+            assertEquals(ActionButton.State.DISABLED, forward().state)
+
+            // A current-session story is a real Back destination even when engine history is empty.
+            browserStore.dispatch(UpdateUrlAction(first.id, url.markAsOpenedFromHomeScreen()))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(ActionButton.State.DEFAULT, back().state)
+
+            // Identical story URL/history, but a restored tab must not navigate to the old story screen.
+            browserStore.dispatch(SelectTabAction(second.id))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(ActionButton.State.DISABLED, back().state)
+
+            // Loading is still handled by the existing dedicated Refresh/Stop observer.
+            browserStore.dispatch(UpdateLoadingStateAction(second.id, true))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(expectedStopButton, toolbarStore.state.displayState.browserActionsStart.last())
+            browserStore.dispatch(UpdateLoadingStateAction(second.id, false))
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(expectedRefreshButton, toolbarStore.state.displayState.browserActionsStart.last())
         }
 
     @Test
@@ -3749,7 +4007,7 @@ class BrowserToolbarMiddlewareTest {
         }
 
     @Test
-    fun `GIVEN the user hid the extensions item WHEN an extension update notification is added THEN the menu button is not highlighted`() =
+    fun `GIVEN Extensions is hidden in customization WHEN an update is added or removed THEN the pinned menu highlight follows the notification`() =
         runTest(testDispatcher) {
             settings.isMenuCustomizationScreenEnabled = true
             val sectionsInfoFlow =
@@ -3775,11 +4033,19 @@ class BrowserToolbarMiddlewareTest {
                 AppAction.MenuNotification.AddMenuNotification(SupportedMenuNotifications.ExtensionUpdate)
             )
             testDispatcher.scheduler.advanceUntilIdle()
+            assertTrue((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertTrue((middleware.buildAction(toolbarAction = ToolbarAction.Menu) as ActionButtonRes).highlighted)
+
+            appStore.dispatch(
+                AppAction.MenuNotification.RemoveMenuNotification(SupportedMenuNotifications.ExtensionUpdate)
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
             assertFalse((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertFalse((middleware.buildAction(toolbarAction = ToolbarAction.Menu) as ActionButtonRes).highlighted)
         }
 
     @Test
-    fun `GIVEN the extensions item is hidden and has an update pending WHEN the user shows it again THEN the menu button is highlighted`() =
+    fun `GIVEN a pending extension update WHEN the original Extensions item is hidden or shown THEN the pinned menu stays highlighted`() =
         runTest(testDispatcher) {
             settings.isMenuCustomizationScreenEnabled = true
             val sectionsInfoFlow =
@@ -3805,7 +4071,8 @@ class BrowserToolbarMiddlewareTest {
                 )
             val toolbarStore = buildStore(middleware)
             testDispatcher.scheduler.advanceUntilIdle()
-            assertFalse((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertTrue((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertTrue((middleware.buildAction(toolbarAction = ToolbarAction.Menu) as ActionButtonRes).highlighted)
 
             sectionsInfoFlow.value =
                 mapOf(
@@ -4016,6 +4283,94 @@ class BrowserToolbarMiddlewareTest {
             testDispatcher.scheduler.advanceUntilIdle()
             val updatedMenuButton = toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes
             assertEquals(expectedMenuButton(), updatedMenuButton)
+        }
+
+    @Test
+    fun `GIVEN pending private permission lookup WHEN normal tab is selected THEN do not open stale trust panel`() =
+        runTest(testDispatcher) {
+            val privateTab = createTab("https://private.example.invalid/article", private = true)
+            val normalTab = createTab("https://normal.example.invalid/", private = false)
+            val browserStore = BrowserStore(BrowserState(tabs = listOf(privateTab, normalTab), selectedTabId = privateTab.id))
+            val permissionResult = CompletableDeferred<SitePermissions?>()
+            every { navController.currentDestination?.id } returns R.id.browserFragment
+            coEvery { permissionsStorage.findSitePermissionsBy(any(), private = true) } coAnswers {
+                permissionResult.await()
+            }
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+            toolbarStore.dispatch(StartPageActions.SiteInfoClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            coVerify(exactly = 1) { permissionsStorage.findSitePermissionsBy(any(), private = true) }
+
+            browserStore.dispatch(SelectTabAction(normalTab.id))
+            assertEquals(normalTab.id, browserStore.state.selectedTabId)
+            permissionResult.complete(null)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify(exactly = 0) { trackingProtectionUseCases.containsException }
+            verify(exactly = 0) { navController.navigate(any<NavDirections>(), null) }
+        }
+
+    @Test
+    fun `GIVEN pending tracking protection lookup WHEN selected tab navigates THEN do not open stale trust panel`() =
+        runTest(testDispatcher) {
+            val currentTab = createTab("https://first.example.invalid/")
+            val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+            val callback = slot<(Boolean) -> Unit>()
+            val containsExceptionUseCase = mockk<TrackingProtectionUseCases.ContainsExceptionUseCase>()
+            every { navController.currentDestination?.id } returns R.id.browserFragment
+            coEvery { permissionsStorage.findSitePermissionsBy(any(), private = false) } returns null
+            every { trackingProtectionUseCases.containsException } returns containsExceptionUseCase
+            every { containsExceptionUseCase(currentTab.id, capture(callback)) } just Runs
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+            toolbarStore.dispatch(StartPageActions.SiteInfoClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertTrue(callback.isCaptured)
+
+            browserStore.dispatch(UpdateUrlAction(currentTab.id, "https://second.example.invalid/"))
+            assertEquals("https://second.example.invalid/", browserStore.state.tabs.single().content.url)
+            callback.captured(false)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify(exactly = 0) { navController.navigate(any<NavDirections>(), null) }
+        }
+
+    @Test
+    fun `GIVEN unchanged selected site WHEN asynchronous lookups finish THEN open its native trust panel`() =
+        runTest(testDispatcher) {
+            val currentTab = createTab("https://stable.example.invalid/", private = true)
+            val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+            val callback = slot<(Boolean) -> Unit>()
+            val containsExceptionUseCase = mockk<TrackingProtectionUseCases.ContainsExceptionUseCase>()
+            every { navController.currentDestination?.id } returns R.id.browserFragment
+            coEvery { permissionsStorage.findSitePermissionsBy(any(), private = true) } returns null
+            every { trackingProtectionUseCases.containsException } returns containsExceptionUseCase
+            every { containsExceptionUseCase(currentTab.id, capture(callback)) } just Runs
+            val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+            toolbarStore.dispatch(StartPageActions.SiteInfoClicked)
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertTrue(callback.isCaptured)
+            callback.captured(false)
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            verify {
+                navController.navigate(
+                    BrowserFragmentDirections.actionBrowserFragmentToTrustPanelFragment(
+                        sessionId = currentTab.id,
+                        url = currentTab.content.url,
+                        title = currentTab.content.title,
+                        isLocalPdf = false,
+                        isSecured = currentTab.content.securityInfo.isSecure,
+                        sitePermissions = null,
+                        certificate = currentTab.content.securityInfo.certificate,
+                        permissionHighlights = currentTab.content.permissionHighlights,
+                        isTrackingProtectionEnabled = currentTab.trackingProtection.enabled,
+                    ),
+                    null,
+                )
+            }
         }
 
     @Test

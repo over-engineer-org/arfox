@@ -24,11 +24,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.action.EngineAction
+import mozilla.components.browser.state.ext.getUrl
 import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.SecurityInfo
+import mozilla.components.browser.state.state.TabSessionState
 import mozilla.components.browser.state.state.selectedOrDefaultSearchEngine
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.browser.thumbnails.BrowserThumbnails
@@ -124,7 +126,7 @@ import org.mozilla.fenix.components.appstate.AppAction.UrlCopiedToClipboard
 import org.mozilla.fenix.components.appstate.snackbar.SnackbarState
 import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.menu.MenuCustomizationRepository
-import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
+import org.mozilla.fenix.components.menu.arfoxMenuHasNotificationToShow
 import org.mozilla.fenix.components.menu.customizedMenuInfoFlow
 import org.mozilla.fenix.components.menu.customizedSectionsInfoFlow
 import org.mozilla.fenix.components.menu.customizedSectionsInfoIfEnabled
@@ -459,13 +461,11 @@ class BrowserToolbarMiddleware(
                 }
             }
             is CopyToClipboardClicked -> {
+                val selectedTab = browserStore.state.selectedTab ?: return
+                val url = selectedTab.getUrl() ?: return
                 Events.copyUrlTapped.record(NoExtras())
 
-                val selectedTab = browserStore.state.selectedTab
-                val url = selectedTab?.readerState?.activeUrl ?: selectedTab?.content?.url
-                val isPrivate = selectedTab?.content?.private ?: true
-
-                if (isPrivate) {
+                if (selectedTab.content.private) {
                     clipboard.sensitiveText = url
                 } else {
                     clipboard.text = url
@@ -746,39 +746,53 @@ class BrowserToolbarMiddleware(
         )
 
     private fun onSiteInfoClicked() {
-        val tab = browserStore.state.selectedTab ?: return
-        scope.launch(ioDispatcher) {
+        val requestedTab = browserStore.state.selectedTab ?: return
+        // This scope belongs to the browser view lifecycle. Keep navigation on
+        // that scope, and perform only the permissions lookup on the IO dispatcher.
+        scope.launch {
             val sitePermissions: SitePermissions? =
-                tab.content.url.getOrigin()?.let { origin ->
-                    permissionsStorage.findSitePermissionsBy(origin, private = tab.content.private)
+                withContext(ioDispatcher) {
+                    requestedTab.content.url.getOrigin()?.let { origin ->
+                        permissionsStorage.findSitePermissionsBy(origin, private = requestedTab.content.private)
+                    }
                 }
 
-            scope.launch(Dispatchers.Main) {
-                trackingProtectionUseCases.containsException(tab.id) { hasTrackingProtectionException ->
-                    scope.launch {
-                        val isTrackingProtectionEnabled =
-                            tab.trackingProtection.enabled && !hasTrackingProtectionException
-                        val directions =
-                            BrowserFragmentDirections.actionBrowserFragmentToTrustPanelFragment(
-                                sessionId = tab.id,
-                                url = tab.content.url,
-                                title = tab.content.title,
-                                isLocalPdf = tab.content.url.isContentUrl(),
-                                isSecured = tab.content.securityInfo.isSecure,
-                                sitePermissions = sitePermissions,
-                                certificate = tab.content.securityInfo.certificate,
-                                permissionHighlights = tab.content.permissionHighlights,
-                                isTrackingProtectionEnabled = isTrackingProtectionEnabled,
-                            )
-                        navController.nav(
-                            R.id.browserFragment,
-                            directions,
+            if (currentSiteInfoTab(requestedTab) == null) return@launch
+            trackingProtectionUseCases.containsException(requestedTab.id) { hasTrackingProtectionException ->
+                scope.launch navigate@{
+                    // Permission and tracking-protection lookups may outlive
+                    // the selected tab. Never present stale site data over another page.
+                    val tab = currentSiteInfoTab(requestedTab) ?: return@navigate
+                    val isTrackingProtectionEnabled =
+                        tab.trackingProtection.enabled && !hasTrackingProtectionException
+                    val directions =
+                        BrowserFragmentDirections.actionBrowserFragmentToTrustPanelFragment(
+                            sessionId = tab.id,
+                            url = tab.content.url,
+                            title = tab.content.title,
+                            isLocalPdf = tab.content.url.isContentUrl(),
+                            isSecured = tab.content.securityInfo.isSecure,
+                            sitePermissions = sitePermissions,
+                            certificate = tab.content.securityInfo.certificate,
+                            permissionHighlights = tab.content.permissionHighlights,
+                            isTrackingProtectionEnabled = isTrackingProtectionEnabled,
                         )
-                    }
+                    navController.nav(
+                        R.id.browserFragment,
+                        directions,
+                    )
                 }
             }
         }
     }
+
+    /** Match the exact page (and therefore its origin), session and privacy scope. */
+    private fun currentSiteInfoTab(requestedTab: TabSessionState): TabSessionState? =
+        browserStore.state.selectedTab?.takeIf { current ->
+            current.id == requestedTab.id &&
+                current.content.url == requestedTab.content.url &&
+                current.content.private == requestedTab.content.private
+        }
 
     private fun updateStartBrowserActions(store: Store<BrowserToolbarState, BrowserToolbarAction>) =
         store.dispatch(BrowserActionsStartUpdated(buildStartBrowserActions()))
@@ -1027,10 +1041,11 @@ class BrowserToolbarMiddleware(
                     customizationFlow,
                     sectionsCustomizationFlow,
                 ) { notifications, customizationInfo, sectionsInfo ->
-                    BrowserMenuConfiguration.hasNotificationToShow(
+                    arfoxMenuHasNotificationToShow(
                         notifications,
                         customizationInfo,
                         sectionsInfo,
+                        browser = true,
                     )
                 }
                 .distinctUntilChanged()
@@ -1041,9 +1056,38 @@ class BrowserToolbarMiddleware(
         }
     }
 
+    /** Exact page and privacy owner of asynchronously formatted toolbar origin text. */
+    private data class PageOriginOwner(
+        val tabId: String,
+        val url: String,
+        val searchTerms: String,
+        val isPrivate: Boolean,
+    )
+
+    private data class PageOriginSnapshot(
+        val owner: PageOriginOwner?,
+        val isShowingTabReloadCover: Boolean,
+    )
+
+    private fun BrowserState.pageOriginOwner(): PageOriginOwner? =
+        selectedTab?.let { tab ->
+            PageOriginOwner(
+                tabId = tab.id,
+                url = tab.content.url,
+                searchTerms = tab.content.searchTerms,
+                isPrivate = tab.content.private,
+            )
+        }
+
+    private fun currentPageOriginSnapshot() =
+        PageOriginSnapshot(
+            owner = browserStore.state.pageOriginOwner(),
+            isShowingTabReloadCover = browserScreenStore.state.isShowingTabReloadCover,
+        )
+
     private fun observePageOriginUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
-            distinctUntilChangedBy { it.selectedTab?.content?.url }
+            distinctUntilChangedBy { it.pageOriginOwner() }
                 .collect {
                     updateCurrentPageOrigin(store)
                     updateEndBrowserActions(store)
@@ -1079,11 +1123,9 @@ class BrowserToolbarMiddleware(
     }
 
     private fun updateCurrentPageOrigin(store: Store<BrowserToolbarState, BrowserToolbarAction>) = scope.launch {
-        val url =
-            browserStore.state.selectedTab?.content?.url?.let {
-                it.applyRegistrableDomainSpan(publicSuffixList)
-            }
-        val searchTerms = browserStore.state.selectedTab?.content?.searchTerms ?: ""
+        val snapshot = currentPageOriginSnapshot()
+        val url = snapshot.owner?.url?.applyRegistrableDomainSpan(publicSuffixList)
+        val searchTerms = snapshot.owner?.searchTerms.orEmpty()
 
         val baseDisplayUrl = url?.let { originalUrl ->
             if (originalUrl.toString() == ABOUT_HOME_URL) {
@@ -1096,7 +1138,7 @@ class BrowserToolbarMiddleware(
             }
         }
         val displayUrl =
-            if (browserScreenStore.state.isShowingTabReloadCover && !baseDisplayUrl.isNullOrEmpty()) {
+            if (snapshot.isShowingTabReloadCover && !baseDisplayUrl.isNullOrEmpty()) {
                 TextUtils.concat(
                     uiContext.getText(R.string.browser_toolbar_cached_page_indicator),
                     " | ",
@@ -1105,6 +1147,9 @@ class BrowserToolbarMiddleware(
             } else {
                 baseDisplayUrl
             }
+
+        // Domain formatting may suspend. Never publish text from an older selected page or cover state.
+        if (currentPageOriginSnapshot() != snapshot) return@launch
 
         store.dispatch(
             BrowserDisplayToolbarAction.PageOriginUpdated(
@@ -1219,13 +1264,31 @@ class BrowserToolbarMiddleware(
         }
     }
 
+    /**
+     * Select the fields that determine native history/story navigation, not a new Array identity.
+     * The selected tab still causes a refresh even if the next tab has identical history flags.
+     */
+    private data class PageNavigationStatusKey(
+        val tabId: String,
+        val url: String,
+        val restored: Boolean,
+        val canGoBack: Boolean,
+        val canGoForward: Boolean,
+    )
+
     private fun observePageNavigationStatus(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
-            distinctUntilChangedBy {
-                arrayOf(
-                    it.selectedTab?.content?.canGoBack,
-                    it.selectedTab?.content?.canGoForward,
-                )
+            distinctUntilChangedBy { state ->
+                state.selectedTab?.let { tab ->
+                    PageNavigationStatusKey(
+                        tabId = tab.id,
+                        // Native Back also recognizes current-session story URLs, even without engine history.
+                        url = tab.content.url,
+                        restored = tab.restored,
+                        canGoBack = tab.content.canGoBack,
+                        canGoForward = tab.content.canGoForward,
+                    )
+                }
             }
                 .collect {
                     updateStartBrowserActions(store)
@@ -1388,12 +1451,13 @@ class BrowserToolbarMiddleware(
                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
                             settings.isMenuCustomizationScreenEnabled
                         ) &&
-                            BrowserMenuConfiguration.hasNotificationToShow(
+                            arfoxMenuHasNotificationToShow(
                                 appStore.state.supportedMenuNotifications,
                                 menuCustomizationRepository?.customizedMenuInfo?.value,
                                 menuCustomizationRepository.customizedSectionsInfoIfEnabled(
                                     settings.isMenuCustomizationScreenEnabled
                                 ),
+                                browser = true,
                             ),
                     onClick = MenuClicked(source),
                 )

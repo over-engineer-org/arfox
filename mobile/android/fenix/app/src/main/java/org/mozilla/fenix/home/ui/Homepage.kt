@@ -137,6 +137,7 @@ private const val POPULAR_SITES_TO_SHOW = 8
  * @param onCollectionsMigrationCardAction Invoked with the [CollectionsMigrationCardAction] to dispatch.
  * @param onTopSitesItemBound Invoked during the composition of a top site item.
  * @param modifier [Modifier] to be applied to the layout.
+ * @param onCustomizeHomepage Opens the existing homepage customization screen when supplied.
  * @param contentFadeLength Distance over which the scrollable content fades out at its top and bottom edges, or null
  *   for no fade. Once the middle search bar is pinned, the top fade starts below it.
  */
@@ -150,6 +151,7 @@ internal fun Homepage(
     onTopSitesItemBound: () -> Unit,
     modifier: Modifier = Modifier,
     contentFadeLength: Dp? = null,
+    onCustomizeHomepage: (() -> Unit)? = null,
 ) {
     val browsingModeChanged = interactor::onPrivateModeButtonClicked
     var shortcutsDialogState by remember { mutableStateOf<DialogState>(DialogState.Closed) }
@@ -199,15 +201,14 @@ internal fun Homepage(
                 )
             }
 
-            if (state.browsingMode.isPrivate) {
-                HomepageHeader(
-                    browsingMode = state.browsingMode,
-                    showStoriesButton = false,
-                    showButtons = state.headerState.showButtons,
-                    browsingModeChanged = browsingModeChanged,
-                    onStoriesTapped = { interactor.onDiscoverMoreClicked() },
-                )
-            }
+            HomepageHeader(
+                browsingMode = state.browsingMode,
+                showStoriesButton = state.headerState.showStoriesButton,
+                showButtons = state.headerState.showButtons,
+                browsingModeChanged = browsingModeChanged,
+                onStoriesTapped = { interactor.onDiscoverMoreClicked() },
+                onCustomizeHomepage = onCustomizeHomepage,
+            )
 
             if (state.firstFrameDrawn) {
                 with(state) {
@@ -245,12 +246,125 @@ internal fun Homepage(
                         is HomepageState.Normal -> {
                             val context = LocalContext.current
 
-                            WordmarkAndLogo(
-                                wordmarkTextColor = null,
-                                modifier = Modifier
-                                    .padding(top = 72.dp)
-                                    .align(Alignment.CenterHorizontally),
+                            if (middleSearchState.isShown) {
+                                MiddleSearchBar(
+                                    pinState = middleSearchPinState,
+                                    isReplacedByOverlay = isSearchBarOverlaid,
+                                    onClick = interactor::onNavigateSearch,
+                                )
+
+                                Spacer(Modifier.height(FirefoxTheme.layout.space.static500))
+                            }
+
+                            WorkspaceLibrary(
+                                onBookmarks = interactor::onShowAllBookmarksClicked,
+                                onHistory = interactor::onHistoryShowAllClicked,
+                                onSyncedTabs = interactor::onSyncedTabShowAllClicked,
+                                modifier = Modifier.padding(horizontal = horizontalMargin, vertical = 12.dp),
                             )
+
+                            if (topSiteState != null) {
+                                TopSitesSection(
+                                    state = topSiteState,
+                                    interactor = interactor,
+                                    onTopSitesItemBound = onTopSitesItemBound,
+                                    onAddShortcutClicked = {
+                                        context.components.appStore.dispatch(
+                                            ShortcutAction.AddShortcutSheetShown(
+                                                entryPoint = AddShortcutEntryPoint.HOMEPAGE
+                                            )
+                                        )
+                                        shortcutsDialogState = DialogState.AddShortcutBottomSheet
+                                    },
+                                    onEditTopSiteClicked = { topSite ->
+                                        shortcutsDialogState = DialogState.EditShortcut(topSite = topSite)
+                                    },
+                                )
+                            }
+
+                            if (showPrivacyReport) {
+                                TrackersBlockedCard(
+                                    trackersBlockedCount = trackersBlockedCount,
+                                    onPrivacyReportTapped = interactor::onPrivacyReportTapped,
+                                    modifier = Modifier.padding(top = 16.dp),
+                                )
+                            }
+
+                            if (sportsWidgetState.isShown) {
+                                SportsWidget(
+                                    state = sportsWidgetState,
+                                    modifier = Modifier.padding(top = FirefoxTheme.layout.space.static500),
+                                    onFullCalendarClicked = interactor::onSportsWidgetFullCalendarClicked,
+                                    onRefresh = interactor::onSportsWidgetRefreshClicked,
+                                    onMatchClicked = interactor::onSportsWidgetMatchClicked,
+                                    onMatchesAndResults = interactor::onSportsWidgetMatchesAndResultsClicked,
+                                    onWallpapers = interactor::onSportsWidgetWallpapersClicked,
+                                    onShare = interactor::onSportsWidgetShareClicked,
+                                    onRemove = interactor::onSportsWidgetRemoveClicked,
+                                    onShown = interactor::onSportsWidgetShown,
+                                )
+                            }
+
+                            MaybeAddSetupChecklist(setupChecklistState, interactor)
+
+                            if (recentTabs != null) {
+                                RecentTabsSection(
+                                    interactor = interactor,
+                                    recentTabs = recentTabs,
+                                )
+
+                                when (val syncedTabState = recentSyncedTabSectionState) {
+                                    RecentSyncedTabSectionState.Gone -> Unit
+                                    RecentSyncedTabSectionState.Loading,
+                                    is RecentSyncedTabSectionState.Visible -> {
+                                        val syncedTab = (syncedTabState as? RecentSyncedTabSectionState.Visible)?.tab
+                                        Box(
+                                            modifier =
+                                                Modifier.padding(
+                                                    start = horizontalMargin,
+                                                    end = horizontalMargin,
+                                                    top = verticalMargin,
+                                                )
+                                        ) {
+                                            RecentSyncedTab(
+                                                tab = syncedTab,
+                                                buttonBackgroundColor =
+                                                    if (syncedTab != null) {
+                                                        WallpaperTheme.buttonBackgroundColor
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceContainerHighest
+                                                    },
+                                                buttonTextColor = WallpaperTheme.buttonTextColor,
+                                                onRecentSyncedTabClick = interactor::onRecentSyncedTabClicked,
+                                                onSeeAllSyncedTabsButtonClick = interactor::onSyncedTabShowAllClicked,
+                                                onRemoveSyncedTab = interactor::onRemovedRecentSyncedTab,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (bookmarks != null) {
+                                BookmarksSection(
+                                    bookmarks = bookmarks,
+                                    interactor = interactor,
+                                )
+                            }
+
+                            if (recentlyVisited != null) {
+                                RecentlyVisitedSection(
+                                    recentVisits = recentlyVisited,
+                                    interactor = interactor,
+                                )
+                            }
+
+                            CollectionsSection(
+                                collectionsState = collectionsState,
+                                interactor = interactor,
+                                onCollectionsMigrationCardAction = onCollectionsMigrationCardAction,
+                            )
+
+                            Spacer(Modifier.height(bottomPadding.dp))
 
                             val popularSites = observePopularSites(topSites = topSiteState?.topSites)
 

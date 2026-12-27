@@ -9,12 +9,12 @@
     <color name="fx_mobile_primary_container">#FF33314A</color>
     <color name="fx_mobile_on_primary_container">#FFE1E1FE</color>
     <color name="fx_mobile_primary_inverse">#FF6395FC</color>
-    <color name="fx_mobile_secondary">#FF5092C7</color>
-    <color name="fx_mobile_on_secondary">#FFDCCBD8</color>
+    <color name="fx_mobile_secondary">#FFA9C7F6</color>
+    <color name="fx_mobile_on_secondary">#FF12233B</color>
     <color name="fx_mobile_secondary_container">#FF24384D</color>
     <color name="fx_mobile_on_secondary_container">#FFE1E9F7</color>
-    <color name="fx_mobile_tertiary">#FF3F6BC8</color>
-    <color name="fx_mobile_on_tertiary">#FFFFFFFF</color>
+    <color name="fx_mobile_tertiary">#FFBCCAF7</color>
+    <color name="fx_mobile_on_tertiary">#FF172440</color>
     <color name="fx_mobile_tertiary_container">#FF1F3557</color>
     <color name="fx_mobile_on_tertiary_container">#FFE1E1FE</color>
     <color name="fx_mobile_background">#FF121214</color>

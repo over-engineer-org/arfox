@@ -71,6 +71,60 @@ class GeckoEngineViewTest {
         )
 
     @Test
+    fun `session-bound thumbnail starts only for the actual attached session`() {
+        val engineView = GeckoEngineView(context)
+        val session = mock<GeckoEngineSession>()
+        val native = mock<GeckoSession>()
+        val geckoView = mock<NestedGeckoView>()
+        val result = GeckoResult<Bitmap>()
+        val bitmap = mock<Bitmap>()
+        var captured: Bitmap? = null
+
+        whenever(session.geckoSession).thenReturn(native)
+        whenever(geckoView.session).thenReturn(native)
+        whenever(geckoView.capturePixels()).thenReturn(result)
+        engineView.geckoView = geckoView
+        engineView.currentSession = session
+
+        engineView.captureThumbnailForSession(session) { captured = it }
+        result.complete(bitmap)
+        shadowOf(getMainLooper()).idle()
+
+        verify(geckoView).capturePixels()
+        assertSame(bitmap, captured)
+    }
+
+    @Test
+    fun `session-bound thumbnail refuses mismatched or detached views before capturing`() {
+        val engineView = GeckoEngineView(context)
+        val session = mock<GeckoEngineSession>()
+        val other = mock<GeckoEngineSession>()
+        val native = mock<GeckoSession>()
+        val geckoView = mock<NestedGeckoView>()
+        var rejected = 0
+        val callback: (Bitmap?) -> Unit = { bitmap ->
+            assertNull(bitmap)
+            rejected++
+        }
+
+        whenever(session.geckoSession).thenReturn(native)
+        engineView.geckoView = geckoView
+        engineView.currentSession = other
+        whenever(geckoView.session).thenReturn(native)
+        engineView.captureThumbnailForSession(session, callback)
+
+        engineView.currentSession = session
+        whenever(geckoView.session).thenReturn(mock<GeckoSession>())
+        engineView.captureThumbnailForSession(session, callback)
+
+        engineView.currentSession = null
+        engineView.captureThumbnailForSession(session, callback)
+
+        assertEquals(3, rejected)
+        verify(geckoView, never()).capturePixels()
+    }
+
+    @Test
     fun captureFullPage() =
         assertCaptureForwardsGeckoResult(
             geckoViewCapture = { captureFullPage() },

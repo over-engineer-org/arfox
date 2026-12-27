@@ -32,11 +32,13 @@ import org.mozilla.fenix.components.menu.store.MenuAction.CustomizeMenuPopupClic
  * @param host [MenuHost] used to open the menu customization screen and for the providers of the menu items to interact
  *   with.
  * @param scope [CoroutineScope] tied to the lifetime of the menu, on which to keep it up to date.
+ * @param allowItemInteractions Whether to route native item events and navigation. False for a layout-only preview.
  */
 class MenuMiddleware(
     private val menuItemsRegistry: suspend (dispatch: (MenuAction) -> Unit) -> MenuItemsRegistry,
     private val host: MenuHost,
     private val scope: CoroutineScope,
+    private val allowItemInteractions: Boolean = true,
 ) : Middleware<MenuState, MenuAction> {
     private val logger = Logger("MenuMiddleware")
     private var eventRouter: MenuItemEventRouter? = null
@@ -48,9 +50,12 @@ class MenuMiddleware(
     ) {
         when (action) {
             is Init -> buildMenuStructure(store)
-            CustomizeMenuPopupClicked ->
+            CustomizeMenuPopupClicked -> if (allowItemInteractions) {
                 host.navigate(MenuFragmentDirections.actionMenuFragmentToCustomizeMenuFragment())
-            is MenuEvent -> eventRouter?.let { if (!it.route(action)) logger.warn("No menu item handles $action") }
+            }
+            is MenuEvent -> if (allowItemInteractions) {
+                eventRouter?.let { if (!it.route(action)) logger.warn("No menu item handles $action") }
+            }
             else -> Unit
         }
 

@@ -48,6 +48,9 @@ sealed class MenuItem {
  * @param onLongClickEvent [MenuEvent] to dispatch when the menu item is long-clicked.
  * @param actionButtonText An optional text to show in the expanded button indicator.
  * @param state The state of this menu item.
+ * @param collapseTitle Optional explicit title for a retained expanded header (requires [hideOnExpand] false).
+ *   This makes collapse a local UI action: only expansion dispatches [onClickEvent], and collapsed children
+ *   are removed immediately from the action/accessibility tree.
  */
 data class ExpandableMenuItem(
     override val title: MenuItemTitle,
@@ -63,6 +66,7 @@ data class ExpandableMenuItem(
     override val onLongClickEvent: MenuEvent? = null,
     val actionButtonText: Text? = null,
     override val state: MenuItemState = DEFAULT,
+    val collapseTitle: MenuItemTitle? = null,
 ) : MenuItem()
 
 /**

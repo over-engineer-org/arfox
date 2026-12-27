@@ -15,6 +15,7 @@ import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.GleanMetrics.HomeMenu
 import org.mozilla.fenix.GleanMetrics.ReaderMode
 import org.mozilla.fenix.GleanMetrics.Translations
+import org.mozilla.fenix.components.menu.ArfoxBoundPageEvent
 import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.menu.store.MenuAction
 
@@ -61,7 +62,8 @@ class MenuTelemetryMiddleware<S : State, A : Action>(private val accessPoint: Me
 
         if (accessPoint == MenuAccessPoint.Preview) return
 
-        when (action) {
+        // Bound page rows still record the same native click metric (never their owner information).
+        when (val nativeAction = (action as? ArfoxBoundPageEvent)?.nativeEvent ?: action) {
             MenuAction.Navigate.CustomizeHomepage ->
                 Events.browserMenuAction.record(Events.BrowserMenuActionExtra(item = "customize_homepage"))
 
@@ -118,9 +120,9 @@ class MenuTelemetryMiddleware<S : State, A : Action>(private val accessPoint: Me
                     Events.BrowserMenuActionExtra(
                         item =
                             when {
-                                action.viewHistory && accessPoint == MenuAccessPoint.External ->
+                                nativeAction.viewHistory && accessPoint == MenuAccessPoint.External ->
                                     "custom_back_long_press"
-                                action.viewHistory -> "back_long_press"
+                                nativeAction.viewHistory -> "back_long_press"
                                 accessPoint == MenuAccessPoint.External -> "custom_back"
                                 else -> "back"
                             }
@@ -132,9 +134,9 @@ class MenuTelemetryMiddleware<S : State, A : Action>(private val accessPoint: Me
                     Events.BrowserMenuActionExtra(
                         item =
                             when {
-                                action.viewHistory && accessPoint == MenuAccessPoint.External ->
+                                nativeAction.viewHistory && accessPoint == MenuAccessPoint.External ->
                                     "custom_forward_long_press"
-                                action.viewHistory -> "forward_long_press"
+                                nativeAction.viewHistory -> "forward_long_press"
                                 accessPoint == MenuAccessPoint.External -> "custom_forward"
                                 else -> "forward"
                             }
@@ -254,7 +256,7 @@ class MenuTelemetryMiddleware<S : State, A : Action>(private val accessPoint: Me
             }
 
             is MenuAction.Navigate.OpenTabGroupFlow -> {
-                Events.browserMenuAction.record(Events.BrowserMenuActionExtra(item = action.entryPoint.telemetryName))
+                Events.browserMenuAction.record(Events.BrowserMenuActionExtra(item = nativeAction.entryPoint.telemetryName))
             }
 
             MenuAction.Navigate.NewTab ->

@@ -80,7 +80,7 @@ import org.mozilla.fenix.components.appstate.SupportedMenuNotifications
 import org.mozilla.fenix.components.appstate.VoiceSearchAction.VoiceInputRequested
 import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.menu.MenuCustomizationRepository
-import org.mozilla.fenix.components.menu.configuration.HomeMenuConfiguration
+import org.mozilla.fenix.components.menu.arfoxMenuHasNotificationToShow
 import org.mozilla.fenix.components.menu.customizedMenuInfoFlow
 import org.mozilla.fenix.components.menu.customizedSectionsInfoFlow
 import org.mozilla.fenix.components.menu.customizedSectionsInfoIfEnabled
@@ -629,7 +629,7 @@ class BrowserToolbarMiddleware(
                     menuCustomizationRepository.customizedMenuInfoFlow(settings.isMenuCustomizationScreenEnabled),
                     menuCustomizationRepository.customizedSectionsInfoFlow(settings.isMenuCustomizationScreenEnabled),
                 ) { notifications, info, sectionsInfo ->
-                    HomeMenuConfiguration.hasNotificationToShow(notifications, info, sectionsInfo)
+                    arfoxMenuHasNotificationToShow(notifications, info, sectionsInfo, browser = false)
                 }
                 .distinctUntilChanged()
                 .collect {
@@ -757,12 +757,13 @@ class BrowserToolbarMiddleware(
                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
                             settings.isMenuCustomizationScreenEnabled
                         ) &&
-                            HomeMenuConfiguration.hasNotificationToShow(
+                            arfoxMenuHasNotificationToShow(
                                 appStore.state.supportedMenuNotifications,
                                 menuCustomizationRepository?.customizedMenuInfo?.value,
                                 menuCustomizationRepository.customizedSectionsInfoIfEnabled(
                                     settings.isMenuCustomizationScreenEnabled
                                 ),
+                                browser = false,
                             ),
                     onClick = MenuClicked(source),
                 )

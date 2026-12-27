@@ -7,6 +7,7 @@ package mozilla.components.compose.menu.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -44,12 +45,14 @@ import mozilla.components.compose.menu.store.MenuEvent
  *   shown below the icon if it is empty.
  * @param icon The [MenuItemIcon] of the menu item.
  * @param state The [MenuItemState] of the menu item, which determines the colors.
+ * @param allowFullTitle Whether an adaptive secondary tile can grow to show its entire title.
  */
 @Composable
 internal fun MenuGridItemContent(
     title: Text?,
     icon: MenuItemIcon,
     state: MenuItemState,
+    allowFullTitle: Boolean = false,
 ) {
     val badgedIcon: @Composable () -> Unit = {
         BadgedIcon(
@@ -79,9 +82,12 @@ internal fun MenuGridItemContent(
 
             Text(
                 text = title.value,
+                // Center within the padded tile itself, so the drawn and accessibility layouts
+                // use the same line width even when the title is shorter than its cell.
+                modifier = if (allowFullTitle) Modifier.fillMaxWidth() else Modifier,
                 style = AcornTheme.typography.caption.copy(hyphens = Hyphens.Auto),
                 color = state.contentColor,
-                maxLines = 2,
+                maxLines = if (allowFullTitle) Int.MAX_VALUE else 2,
                 softWrap = true,
                 textAlign = TextAlign.Center,
             )
@@ -128,6 +134,7 @@ internal fun getGridItemShape(
  * @param description The content description of the menu item.
  * @param onClickEvent The [MenuEvent] dispatched when the menu item is clicked.
  * @param onLongClickEvent The [MenuEvent] dispatched when the menu item is long-clicked.
+ * @param rowIndex The row index in the containing grid.
  */
 @Composable
 internal fun Modifier.menuGridItemSemantics(
@@ -135,12 +142,13 @@ internal fun Modifier.menuGridItemSemantics(
     description: String?,
     onClickEvent: MenuEvent?,
     onLongClickEvent: MenuEvent?,
+    rowIndex: Int = 0,
 ): Modifier {
     return this.semantics(mergeDescendants = true) {
         index?.let {
             this.collectionItemInfo =
                 CollectionItemInfo(
-                    rowIndex = 0,
+                    rowIndex = rowIndex,
                     rowSpan = 1,
                     columnIndex = it,
                     columnSpan = 1,
@@ -156,9 +164,9 @@ internal fun Modifier.menuGridItemSemantics(
 /** The items of this list which are shown in a grid: banners and items without an icon are not. */
 internal fun List<MenuItem>.displayedInGrid() = filter { it !is BannerMenuItem && it.icon != null }
 
-/** Semantics of a grid of [itemCount] items laid out in a single row. */
-internal fun Modifier.menuGridGroupSemantics(itemCount: Int): Modifier =
+/** Semantics of a grid with [itemCount] columns and [rowCount] rows. */
+internal fun Modifier.menuGridGroupSemantics(itemCount: Int, rowCount: Int = 1): Modifier =
     this.semantics {
         isTraversalGroup = true
-        collectionInfo = CollectionInfo(rowCount = 1, columnCount = itemCount)
+        collectionInfo = CollectionInfo(rowCount = rowCount, columnCount = itemCount)
     }

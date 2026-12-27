@@ -6,14 +6,15 @@ package org.mozilla.fenix.tabstray.redux.middleware
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import mozilla.components.lib.state.Middleware
 import mozilla.components.lib.state.Store
-import org.mozilla.fenix.tabstray.data.TabsTrayItem
 import org.mozilla.fenix.tabstray.redux.action.TabSearchAction
 import org.mozilla.fenix.tabstray.redux.action.TabsTrayAction
-import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
+import org.mozilla.fenix.tabstray.redux.state.isLocalTabSearchActive
+import org.mozilla.fenix.tabstray.redux.state.searchableLocalTabs
 
 /**
  * [Middleware] that reacts to [TabSearchAction.SearchQueryChanged].
@@ -26,60 +27,41 @@ class TabSearchMiddleware(
     private val mainScope: CoroutineScope = CoroutineScope(Dispatchers.Main),
 ) : Middleware<TabsTrayState, TabsTrayAction> {
 
+    private var filterJob: Job? = null
+
     override fun invoke(
         store: Store<TabsTrayState, TabsTrayAction>,
         next: (TabsTrayAction) -> Unit,
         action: TabsTrayAction,
     ) {
+        val previousRequest = store.state.tabSearchState.requestId
         next(action)
+        val state = store.state
+        val request = state.tabSearchState
 
-        when (action) {
-            is TabSearchAction.SearchQueryChanged -> {
-                scope.launch {
-                    val state = store.state
-                    val items =
-                        when (state.selectedPage) {
-                            Page.NormalTabs -> {
-                                state.normalTabsState.items + state.inactiveTabs.tabs
-                            }
-                            Page.PrivateTabs -> {
-                                state.privateBrowsing.tabs
-                            }
-                            else -> emptyList()
-                        }
+        if (request.requestId != previousRequest) {
+            filterJob?.cancel()
+            filterJob = null
+        }
+        if (action !is TabSearchAction.SearchQueryChanged ||
+            request.requestId == previousRequest ||
+            !state.isLocalTabSearchActive ||
+            !request.isSearching
+        ) return
 
-                    val query = action.query.trim()
+        // Snapshot query and mode together, before crossing coroutine dispatchers.
+        filterJob = scope.launch {
+            val query = request.query.trim()
+            val (matchingHomepage, matchingNonHomepage) = state.searchableLocalTabs()
+                .filter { it.contains(text = query) }
+                .sortedByDescending { it.lastAccess }
+                .partition { it.isHomepageItem }
 
-                    val filteredTabs =
-                        if (query.isBlank()) {
-                            emptyList()
-                        } else {
-                            val allTabs = items.flatMap { item ->
-                                when (item) {
-                                    is TabsTrayItem.Tab -> listOf(item)
-                                    is TabsTrayItem.TabGroup -> item.tabs
-                                }
-                            }
-
-                            val (matchingHomepage, matchingNonHomepage) =
-                                allTabs
-                                    .filter { it.contains(text = query) }
-                                    .sortedByDescending { it.lastAccess }
-                                    .partition { it.isHomepageItem }
-
-                            // If the results contain homepages, only display one homepage result
-                            val homeTab = matchingHomepage.take(1)
-
-                            homeTab + matchingNonHomepage
-                        }
-
-                    mainScope.launch {
-                        store.dispatch(TabSearchAction.SearchResultsUpdated(filteredTabs))
-                    }
-                }
+            // Keep the native single-homepage rule and newest-first order.
+            val filteredTabs = matchingHomepage.take(1) + matchingNonHomepage
+            mainScope.launch {
+                store.dispatch(TabSearchAction.SearchResultsUpdated(filteredTabs, request.requestId))
             }
-
-            else -> {} // no-op
         }
     }
 }

@@ -72,7 +72,10 @@ class CustomizeMenuFragment : Fragment(), UserInteractionHandler, SystemInsetsPa
         savedInstanceState: Bundle?,
     ): View = content {
         FirefoxTheme {
-            CustomizeMenuContent(store = menuStore)
+            CustomizeMenuContent(
+                store = menuStore,
+                fixedControlsNotice = getString(R.string.arfox_customize_menu_fixed_controls),
+            )
         }
     }
 

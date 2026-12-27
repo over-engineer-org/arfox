@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -35,13 +36,14 @@ import mozilla.components.browser.state.ext.getUrl
 import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.utils.BackInvokedHandler
+import mozilla.components.compose.browser.toolbar.BrowserToolbar
+import mozilla.components.compose.browser.toolbar.BrowsingTrayStyle
 import mozilla.components.compose.browser.toolbar.store.BrowserEditToolbarAction.SearchQueryUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarAction.ToolbarGravityUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.compose.browser.toolbar.store.ToolbarGravity
 import mozilla.components.compose.browser.toolbar.store.ToolbarGravity.Bottom
 import mozilla.components.compose.browser.toolbar.store.ToolbarGravity.Top
-import org.mozilla.fenix.components.toolbar.ArfoxBottomHost
 import mozilla.components.compose.browser.toolbar.ui.BrowserToolbarQuery
 import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.support.ktx.util.UrlStringUtils
@@ -214,7 +216,15 @@ internal class HomeToolbarComposable(
                 // transition, during which the address bar would show over the homepage in its display mode. With the
                 // middle search bar, it is therefore removed right away instead.
                 if (isAddressBarShown) {
-                    ArfoxBottomHost(store = toolbarStore)
+                    BrowserToolbar(
+                        store = toolbarStore,
+                        browserActionsColor = wallpaperTextColor,
+                        showDivider = false,
+                        bottomDock = if (settings.shouldUseBottomToolbar) arfoxHomeBottomDock else null,
+                        dockNavigationFallback = if (settings.shouldUseBottomToolbar) navigationBarContent else null,
+                        bottomDockExpanded = settings.isBottomExpandedToolbar(LocalConfiguration.current),
+                        browsingTray = if (settings.shouldUseBottomToolbar) BrowsingTrayStyle.Home else null,
+                    )
                 }
             }
         }

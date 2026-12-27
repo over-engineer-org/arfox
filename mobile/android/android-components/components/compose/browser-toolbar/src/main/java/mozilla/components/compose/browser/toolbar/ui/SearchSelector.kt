@@ -45,6 +45,7 @@ import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import mozilla.components.compose.base.menu.CustomPlacementPopup
 import mozilla.components.compose.base.menu.CustomPlacementPopupVerticalContent
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.browser.toolbar.LocalArfoxDockTouchTargets
 import mozilla.components.compose.browser.toolbar.R
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.SEARCH_SELECTOR
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -78,13 +79,14 @@ fun SearchSelector(
     val view = LocalView.current
     val validIcon = icon ?: AppCompatResources.getDrawable(view.context, fallbackIcon)
     var showMenu by remember { mutableStateOf(false) }
+    val useFullTarget = LocalArfoxDockTouchTargets.current
 
     Card(
         modifier =
             modifier
                 .padding(horizontal = 4.dp)
                 .width(52.dp)
-                .height(40.dp)
+                .height(if (useFullTarget) 48.dp else 40.dp)
                 .semantics(mergeDescendants = true) {
                     this.contentDescription = contentDescription
                     this.testTag = SEARCH_SELECTOR
@@ -94,7 +96,9 @@ fun SearchSelector(
                     onClick?.let {
                         onInteraction(onClick)
                     }
-                },
+                }
+                // Keep the native 40dp visual pill; the outer clickable area is 48dp.
+                .then(if (useFullTarget) Modifier.padding(vertical = 4.dp) else Modifier),
         shape = CircleShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),

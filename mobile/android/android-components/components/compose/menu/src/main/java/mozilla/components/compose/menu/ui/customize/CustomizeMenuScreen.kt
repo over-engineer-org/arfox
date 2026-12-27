@@ -7,6 +7,7 @@ package mozilla.components.compose.menu.ui.customize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,11 +62,13 @@ import mozilla.components.lib.state.ext.observeAsComposableState
  *
  * @param store The [CustomizableMenuStore] managing the state and dispatching events for menu customization.
  * @param modifier The [Modifier] to be applied to the layout.
+ * @param fixedControlsNotice Optional host explanation of controls whose placement is fixed outside the editor.
  */
 @Composable
 fun CustomizeMenuContent(
     store: CustomizableMenuStore,
     modifier: Modifier = Modifier,
+    fixedControlsNotice: String? = null,
 ) {
     var isResetDialogShown by rememberSaveable { mutableStateOf(false) }
     CustomizeMenuCenteredList(modifier = modifier) { leftPadding, rightPadding ->
@@ -73,6 +77,7 @@ fun CustomizeMenuContent(
             leftPadding = leftPadding,
             rightPadding = rightPadding,
             onResetToDefaultClick = { isResetDialogShown = true },
+            fixedControlsNotice = fixedControlsNotice,
         )
     }
 
@@ -128,6 +133,7 @@ private fun CustomizeMenuList(
     leftPadding: Dp,
     rightPadding: Dp,
     onResetToDefaultClick: () -> Unit,
+    fixedControlsNotice: String?,
 ) {
     val menuState by store.observeAsComposableState { it }
     val listState = rememberLazyListState()
@@ -159,7 +165,12 @@ private fun CustomizeMenuList(
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            item(key = DRAG_BAR) { DragBarItem(onPreviewClick = { store.dispatch(PreviewClicked) }) }
+            item(key = DRAG_BAR) {
+                DragBarItem(
+                    onPreviewClick = { store.dispatch(PreviewClicked) },
+                    fixedControlsNotice = fixedControlsNotice,
+                )
+            }
 
             customizeMenuGroups(
                 menuGroups = dragState.items.shown,
@@ -293,13 +304,37 @@ private fun CustomizeMenuResetButton(
  * The [DRAG_BAR] item of the list.
  *
  * @param onPreviewClick Called when the "Preview" button is clicked.
+ * @param fixedControlsNotice Optional host explanation, kept inside this list item so drag indices do not change.
  */
 @Composable
-private fun DragBarItem(onPreviewClick: () -> Unit) {
-    CustomizeMenuDragBar(
-        text = stringResource(R.string.mozac_menu_customize_drag_to_reorder),
-        onPreviewClick = onPreviewClick,
-    )
+private fun DragBarItem(onPreviewClick: () -> Unit, fixedControlsNotice: String?) {
+    CustomizeMenuPolicyNotice(fixedControlsNotice) {
+        CustomizeMenuDragBar(
+            text = stringResource(R.string.mozac_menu_customize_drag_to_reorder),
+            onPreviewClick = onPreviewClick,
+        )
+    }
+}
+
+/** Keep the optional notice in the scrollable drag bar item, not in the draggable collection. */
+@Composable
+internal fun CustomizeMenuPolicyNotice(notice: String?, content: @Composable () -> Unit) {
+    if (notice == null) {
+        content()
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            content()
+            Text(
+                text = notice,
+                modifier = Modifier.fillMaxWidth().padding(
+                    horizontal = AcornTheme.layout.space.static200,
+                    vertical = AcornTheme.layout.space.static100,
+                ),
+                style = AcornTheme.typography.body2,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
 }
 
 /**

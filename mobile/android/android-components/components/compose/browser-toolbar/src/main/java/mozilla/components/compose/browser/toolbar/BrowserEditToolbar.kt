@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.base.theme.acornPrivateColorScheme
 import mozilla.components.compose.base.theme.privateColorPalette
 import mozilla.components.compose.browser.toolbar.concept.Action
@@ -98,9 +99,9 @@ fun BrowserEditToolbar(
                     Modifier.fillMaxWidth()
                         .padding(all = 8.dp)
                         .height(48.dp)
-                        .clip(shape = CircleShape)
-                        .background(color = MaterialTheme.colorScheme.surfaceVariant)
-                        .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = CircleShape),
+                        .clip(shape = RoundedCornerShape(ArdiaTokens.Corners.field))
+                        .background(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = RoundedCornerShape(ArdiaTokens.Corners.field)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 ActionContainer(

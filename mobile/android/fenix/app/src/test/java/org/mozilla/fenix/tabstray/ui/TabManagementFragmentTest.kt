@@ -70,6 +70,16 @@ class TabManagementFragmentTest {
     }
 
     @Test
+    fun `WHEN browser settings opens from tab manager THEN it navigates to global Settings`() {
+        val navController: NavController = mockk(relaxed = true)
+
+        fragment.openBrowserSettings(navController)
+
+        verify(exactly = 1) { navController.navigate(NavGraphDirections.actionGlobalSettingsFragment()) }
+        verify(exactly = 0) { navController.navigate(NavGraphDirections.actionGlobalTabSettingsFragment()) }
+    }
+
+    @Test
     fun `WHEN dismissTabManager is called THEN it dismisses the tab manager`() {
         val navController: NavController = mockk(relaxed = true)
         every { fragment.recordBreadcrumb(any()) } just Runs

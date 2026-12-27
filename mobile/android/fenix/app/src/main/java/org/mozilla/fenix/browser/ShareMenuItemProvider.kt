@@ -7,6 +7,7 @@ package org.mozilla.fenix.browser
 import androidx.navigation.NavDirections
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import mozilla.components.browser.state.state.SessionState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.menu.data.MenuItem
@@ -53,6 +54,11 @@ class ShareMenuItemProvider(
      */
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
         val tab = target.browserSessionFrom(browserStore.state) ?: return
+        shareSession(tab, menu)
+    }
+
+    /** Shares an already resolved session; callers passing a menu snapshot must validate its owner. */
+    internal fun shareSession(tab: SessionState, menu: MenuHost) {
         val url = tab.getTabUrl()
         val shareData = ShareData(title = tab.content.title, url = url, private = tab.content.private)
 

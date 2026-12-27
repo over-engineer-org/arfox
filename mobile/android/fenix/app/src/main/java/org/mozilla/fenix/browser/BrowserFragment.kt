@@ -14,7 +14,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.VisibleForTesting
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.Observer
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavOptions
@@ -40,7 +39,6 @@ import mozilla.components.feature.contextmenu.ContextMenuCandidate.Companion.cre
 import mozilla.components.feature.contextmenu.R as contextMenuR
 import mozilla.components.feature.listentopage.ListenAction
 import mozilla.components.feature.readerview.ReaderViewFeature
-import mozilla.components.feature.tab.collections.TabCollection
 import mozilla.components.feature.tabdata.coordinator.currentTabSettings
 import mozilla.components.feature.tabs.WindowFeature
 import mozilla.components.lib.accelerometer.sensormanager.LifecycleAwareSensorManagerAccelerometer
@@ -55,6 +53,7 @@ import org.mozilla.fenix.browser.store.BrowserScreenAction.ReaderModeStatusUpdat
 import org.mozilla.fenix.components.Components
 import org.mozilla.fenix.components.LensFeature
 import org.mozilla.fenix.components.QrScanFenixFeature
+import org.mozilla.fenix.components.TabCollectionViewObserver
 import org.mozilla.fenix.components.VoiceSearchFeature
 import org.mozilla.fenix.components.accounts.FenixFxAEntryPoint
 import org.mozilla.fenix.components.appstate.AppAction
@@ -91,6 +90,7 @@ import org.mozilla.fenix.utils.Settings
 @Suppress("TooManyFunctions", "LargeClass")
 class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemInsetsPaddedFragment {
     private val windowFeature = ViewBoundFeatureWrapper<WindowFeature>()
+    private val tabCollectionViewObserver = TabCollectionViewObserver()
     private val openInAppOnboardingObserver = ViewBoundFeatureWrapper<OpenInAppOnboardingObserver>()
     private val translationsBinding = ViewBoundFeatureWrapper<TranslationsBinding>()
     private val translationsBannerIntegration = ViewBoundFeatureWrapper<TranslationsBannerIntegration>()
@@ -441,12 +441,10 @@ class BrowserFragment : BaseBrowserFragment(), UserInteractionHandler, SystemIns
     }
 
     private fun subscribeToTabCollections() {
-        Observer<List<TabCollection>> {
-                requireComponents.core.tabCollectionStorage.cachedTabCollections = it
-            }
-            .also { observer ->
-                requireComponents.core.tabCollectionStorage.getCollections().observe(viewLifecycleOwner, observer)
-            }
+        val storage = requireComponents.core.tabCollectionStorage
+        tabCollectionViewObserver.observe(viewLifecycleOwner, storage::getCollections) {
+            storage.cachedTabCollections = it
+        }
     }
 
     override fun onBackPressed(): Boolean {

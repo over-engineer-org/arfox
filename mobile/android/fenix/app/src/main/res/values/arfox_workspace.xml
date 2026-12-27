@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     License, v. 2.0. If a copy of the MPL was not distributed with this
+     file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<resources>
+    <!-- Opens the existing tab manager page backed by Firefox Sync. -->
+    <string name="arfox_synced_tabs">Synced tabs</string>
+    <!-- Short, visible labels for the compact tab manager navigation. -->
+    <string name="arfox_tab_private">Private</string>
+    <string name="arfox_tab_open">Open</string>
+    <string name="arfox_tab_groups">Groups</string>
+    <string name="arfox_tab_synced">Synced</string>
+</resources>

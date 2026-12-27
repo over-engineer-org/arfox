@@ -9,8 +9,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.map
 import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.selector.findCustomTabOrSelectedTab
 import mozilla.components.browser.state.store.BrowserStore
@@ -35,24 +34,37 @@ class ToolbarBehaviorController(
     fun start() {
         updatesScope =
             store.flowScoped(dispatcher = mainDispatcher) { flow ->
+                var expandedLoadingTabId: String? = null
                 flow
-                    .mapNotNull { state ->
+                    .map { state ->
                         state.findCustomTabOrSelectedTab(customTabId)
                     }
-                    .distinctUntilChangedBy {
-                        arrayOf(it.content.loading, it.content.showToolbarAsExpanded)
-                    }
                     .collect { state ->
+                        if (state == null) {
+                            expandedLoadingTabId = null
+                            return@collect
+                        }
+
+                        val loading = state.content.loading
                         if (state.content.showToolbarAsExpanded) {
                             expandToolbar()
+                            // An explicit request also fulfils expansion for the current loading episode.
+                            expandedLoadingTabId = state.id.takeIf { loading }
                             store.dispatch(ContentAction.UpdateExpandedToolbarStateAction(state.id, false))
                             return@collect
                         }
 
-                        if (state.content.loading) {
-                            expandToolbar()
+                        if (loading) {
+                            // Progress/title emissions during the same load must not restart the animation.
+                            if (expandedLoadingTabId != state.id) {
+                                expandedLoadingTabId = state.id
+                                expandToolbar()
+                            }
                             disableScrolling()
-                        } else if (!state.content.loading) {
+                        } else {
+                            expandedLoadingTabId = null
+                            // Retry the cheap native scrolling state: enabling can be deferred by the IME
+                            // or a newly created toolbar behavior, independently of BrowserState.
                             enableScrolling()
                         }
                     }

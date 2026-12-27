@@ -83,6 +83,15 @@ interface EngineView {
     fun captureThumbnail(onFinish: (Bitmap?) -> Unit)
 
     /**
+     * Capture pixels only when [session] is the session actually rendered by this view.
+     *
+     * Implementations without verified session ownership must return null. A successful callback
+     * transfers a fresh, unshared bitmap to the caller, who may release an undelivered result.
+     * The existing unbound [captureThumbnail] API remains available to other callers.
+     */
+    fun captureThumbnailForSession(session: EngineSession, onFinish: (Bitmap?) -> Unit) = onFinish(null)
+
+    /**
      * Request a screenshot of the full (scrollable) web page currently being rendered, including content outside the
      * currently visible viewport.
      *

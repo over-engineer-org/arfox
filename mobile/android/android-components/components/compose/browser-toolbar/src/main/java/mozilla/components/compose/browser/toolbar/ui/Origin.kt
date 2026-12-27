@@ -16,7 +16,10 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.layout.Arrangement.Center
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -38,10 +41,14 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role.Companion.Button
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick as semanticsClick
+import androidx.compose.ui.semantics.onLongClick as semanticsLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -67,6 +74,7 @@ import mozilla.components.compose.browser.toolbar.utils.sanitizeUrlForDisplay
 import mozilla.components.compose.browser.toolbar.utils.truncateUrlAroundDomain
 import mozilla.components.support.ktx.kotlin.getRegistrableDomainIndexRange
 import mozilla.components.support.utils.ClipboardHandler
+import mozilla.components.ui.icons.R as iconsR
 
 private const val URL_TEXT_SIZE_ALONE = 15
 private const val URL_TEXT_SIZE_WITH_TITLE = 12
@@ -83,6 +91,9 @@ private const val FADE_LENGTH = 66
  * @param onLongClick Optional [BrowserToolbarInteraction] describing how to handle this layout being long clicked. To
  *   ensure long clicks handling the normal click behavior should also be set.
  * @param onInteraction [BrowserToolbarInteraction] to be dispatched when this layout is interacted with.
+ * @param centerContent Center short title/origin content inside the opt-in bottom dock.
+ * @param exposeOriginActions Publish native click and long-click actions on the display toolbar accessibility node.
+ * @param showSearchGlyph Show a decorative search glyph when no page security action is present.
  * @param onInteraction Callback for handling [BrowserToolbarEvent]s on user interactions.
  */
 @Composable
@@ -96,6 +107,9 @@ internal fun Origin(
     contextualMenuOptions: List<ContextualMenuOption> = emptyList(),
     onClick: BrowserToolbarEvent?,
     onLongClick: BrowserToolbarEvent?,
+    centerContent: Boolean = false,
+    showSearchGlyph: Boolean = false,
+    exposeOriginActions: Boolean = true,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {
     val view = LocalView.current
@@ -117,25 +131,45 @@ internal fun Origin(
         }
 
     val hint = stringResource(hint)
-    val urlToShow: CharSequence =
-        remember(url) {
-            when (url == null || url.isBlank()) {
-                true -> hint
-                else -> url
-            }
-        }
-    val contentDescription: String = getContentDescription(urlToShow, hint, title)
+    // The localized hint can change without a URL change, and a page title can update
+    // after navigation. Do not cache an obsolete address or screen-reader label.
+    val urlToShow = originDisplayText(url, hint)
+    val contentDescription = originAccessibilityDescription(urlToShow, hint, title)
 
     CompositionLocalProvider(LocalIndication provides NoRippleIndication) {
         Box(
-            contentAlignment = Alignment.CenterStart,
+            contentAlignment = if (centerContent) Alignment.Center else Alignment.CenterStart,
             modifier =
                 modifier
                     .clearAndSetSemantics {
                         this.contentDescription = contentDescription
+                        // Clearing descendant URL/title semantics also clears later clickable
+                        // semantics. Restore the same native actions in every display layout,
+                        // including narrow, large-text, top-toolbar and keyboard fallbacks.
+                        if (exposeOriginActions) {
+                            if (onClick != null || shouldReactToLongClicks) role = Button
+                            if (onClick != null) {
+                                semanticsClick {
+                                    onInteraction(onClick)
+                                    true
+                                }
+                            }
+                            if (shouldReactToLongClicks) {
+                                semanticsLongClick {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showMenu = true
+                                    onLongClick?.let(onInteraction)
+                                    true
+                                }
+                            }
+                        }
                     }
-                    .clickable(enabled = onClick != null && !shouldReactToLongClicks) {
-                        onInteraction(requireNotNull(onClick))
+                    .thenConditional(
+                        Modifier.clickable(role = Button) {
+                            onClick?.let(onInteraction)
+                        }
+                    ) {
+                        onClick != null && !shouldReactToLongClicks
                     }
                     .thenConditional(
                         Modifier.combinedClickable(
@@ -155,7 +189,11 @@ internal fun Origin(
                         shouldReactToLongClicks
                     },
         ) {
-            Column(verticalArrangement = Center) {
+            Column(
+                modifier = if (showSearchGlyph) Modifier.padding(start = 28.dp) else Modifier,
+                verticalArrangement = Center,
+                horizontalAlignment = if (centerContent) Alignment.CenterHorizontally else Alignment.Start,
+            ) {
                 val hasTitle = !title.isNullOrBlank()
                 if (hasTitle) {
                     Title(title = title, textGravity = textGravity)
@@ -165,6 +203,15 @@ internal fun Origin(
                     url = urlToShow,
                     fontSize = urlTextSize,
                     color = getUrlColor(showUrlOnly = hasTitle || urlToShow == hint),
+                )
+            }
+
+            if (showSearchGlyph) {
+                Icon(
+                    painter = painterResource(iconsR.drawable.mozac_ic_search_24),
+                    contentDescription = null,
+                    modifier = Modifier.align(Alignment.CenterStart).size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -277,14 +324,14 @@ private fun TextGravity.toTextTruncationDirection() =
         TEXT_GRAVITY_END -> START
     }
 
-@Composable
-private fun getContentDescription(urlToShow: CharSequence, hint: String, title: String?) =
-    remember(urlToShow) {
-        if (urlToShow == hint) {
-            hint
-        } else {
-            "${title ?: ""} $urlToShow. $hint"
-        }
+internal fun originDisplayText(url: CharSequence?, hint: String): CharSequence =
+    url?.takeUnless { it.isBlank() } ?: hint
+
+internal fun originAccessibilityDescription(urlToShow: CharSequence, hint: String, title: String?): String =
+    if (urlToShow == hint) {
+        hint
+    } else {
+        listOfNotNull(title?.takeIf { it.isNotBlank() }, urlToShow.toString()).joinToString(" ") + ". " + hint
     }
 
 /** Custom indication disabling click ripples. */

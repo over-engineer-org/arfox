@@ -6,6 +6,7 @@ package mozilla.components.compose.browser.toolbar.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import mozilla.components.compose.base.menu.CustomPlacementPopupVerticalContent
 import mozilla.components.compose.base.theme.AcornTheme
 import mozilla.components.compose.base.theme.acornPrivateColorScheme
 import mozilla.components.compose.base.theme.privateColorPalette
+import mozilla.components.compose.browser.toolbar.LocalArfoxDockTouchTargets
 import mozilla.components.compose.browser.toolbar.concept.BrowserToolbarTestTags.TABS_COUNTER
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteraction.BrowserToolbarEvent
@@ -51,6 +53,8 @@ fun TabCounter(
 ) {
     val shouldReactToLongClicks = remember(onLongClick) { onLongClick != null }
     var showMenu by remember { mutableStateOf(false) }
+    val useFullTarget = LocalArfoxDockTouchTargets.current
+    val targetModifier = if (useFullTarget) Modifier.size(48.dp) else Modifier
 
     // Wrapping the TabCounterView in our button composables to ensure the proper ripple effect.
     when (shouldReactToLongClicks) {
@@ -72,7 +76,7 @@ fun TabCounter(
                 },
                 contentDescription = "", // Set internally by the TabCounter View for every count change.
                 modifier =
-                    Modifier.semantics(mergeDescendants = true) {
+                    targetModifier.semantics(mergeDescendants = true) {
                         testTag = TABS_COUNTER
                     },
             ) {
@@ -100,6 +104,11 @@ fun TabCounter(
             IconButton(
                 onClick = { onInteraction(onClick) },
                 contentDescription = "", // Set internally by the TabCounter View for every count change.
+                modifier = if (useFullTarget) {
+                    targetModifier.semantics(mergeDescendants = true) { testTag = TABS_COUNTER }
+                } else {
+                    targetModifier
+                },
             ) {
                 TabCounter(count, showPrivacyMask)
             }

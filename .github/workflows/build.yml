@@ -2,17 +2,39 @@ name: Build Fenix
 
 on:
   push:
-    branches: [main]
+    branches: [main, Codex]
   pull_request:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Rebase a candidate onto Mozilla Android stable (default), or rebuild the reviewed overlay pin
+        type: choice
+        options: [stable, pinned]
+        default: stable
+      expected_version:
+        description: Optional exact version guard for stable-mode dispatch
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fenix-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 
 env:
-  # mozilla-central git-mirror revision matching the imported mobile/android snapshot.
+  # Must match the imported full mobile/android snapshot, not a moving branch tip.
+  ARFOX_OVERLAY_BASE: 1d566c853d13bc359b833886e31de753c657e107
   MOZILLA_CENTRAL_REV: 1d566c853d13bc359b833886e31de753c657e107
+  ARFOX_STABLE_RUN: "false"
+  ARFOX_APK_ARTIFACT_NAME: fenix-debug-apk
+  ARFOX_EXPECTED_ABI: arm64-v8a
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 75
     steps:
       - name: Free disk space
         run: |
@@ -21,107 +43,54 @@ jobs:
           df -h /
 
       - name: Checkout fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 reviewed revision
         with:
           path: fork
+          persist-credentials: false
+
+      - name: Test stable resolver, build policy and provenance
+        run: python3 -m unittest discover -s fork/tools/ci -p 'test_*.py'
+
+      - name: Resolve current Firefox Android stable release
+        if: github.event_name == 'workflow_dispatch' && inputs.mode != 'pinned'
+        env:
+          EXPECTED_STABLE_VERSION: ${{ inputs.expected_version }}
+        run: |
+          python3 fork/tools/ci/stable_release.py --expected-version "$EXPECTED_STABLE_VERSION" --github-env "$GITHUB_ENV"
+          echo 'ARFOX_STABLE_RUN=true' >> "$GITHUB_ENV"
+
+      - name: Validate immutable toolchain inputs before Android setup
+        if: env.ARFOX_STABLE_RUN != 'true'
+        run: |
+          python3 fork/tools/ci/toolchain_lock.py fork/tools/ci/pinned_toolchains.json "$ARFOX_OVERLAY_BASE" --verify-remote
+          echo "ARFOX_PINNED_TOOLCHAIN_LOCK=$GITHUB_WORKSPACE/fork/tools/ci/pinned_toolchains.json" >> "$GITHUB_ENV"
 
       - name: Clone mozilla-central
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 reviewed revision
         with:
           repository: mozilla-firefox/firefox
-          ref: ${{ env.MOZILLA_CENTRAL_REV }}
+          ref: ${{ env.ARFOX_OVERLAY_BASE }}
           path: mozilla-central
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Overlay fork mobile/android
         run: |
+          test "$(git -C mozilla-central rev-parse HEAD)" = "$ARFOX_OVERLAY_BASE"
           rsync -a --delete fork/mobile/android/ mozilla-central/mobile/android/
 
-      - name: Limit Android bootstrap to build dependencies
+      - name: Rebase only Arfox's Android delta onto stable
+        if: env.ARFOX_STABLE_RUN == 'true'
         working-directory: mozilla-central
+        run: bash "$GITHUB_WORKSPACE/fork/tools/ci/apply_stable_overlay.sh"
+
+      - name: Prepare exact source, immutable toolchains and download provenance
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          linux_common = Path("python/mozboot/mozboot/linux_common.py")
-          text = linux_common.read_text()
-          old = "\n".join([
-              "        android.ensure_android(",
-              '            "linux",',
-              "            os_arch,",
-              "            artifact_mode=artifact_mode,",
-              "            no_interactive=self.no_interactive,",
-              "            avd_manifest_path=android.AVD_MANIFEST_X86_64,",
-              "        )",
-              "",
-          ])
-          new = "\n".join([
-              "        # CI APK builds do not need emulator system images or AVDs.",
-              "        original_get_avd_manifest = android.get_avd_manifest",
-              "        android.get_avd_manifest = lambda _: None",
-              "        packages = android.get_android_packages(android.AndroidPackageList.ALL)",
-              '        packages.discard("emulator")',
-              "        try:",
-              "            android.ensure_android(",
-              '                "linux",',
-              "                os_arch,",
-              "                packages=packages,",
-              "                artifact_mode=artifact_mode,",
-              "                no_interactive=self.no_interactive,",
-              "                avd_manifest_path=android.AVD_MANIFEST_X86_64,",
-              "            )",
-              "        finally:",
-              "            android.get_avd_manifest = original_get_avd_manifest",
-              "",
-          ])
-          assert old in text, "Unexpected linux_common.py ensure_android implementation"
-          text = text.replace(old, new, 1)
-          old = "        self.install_toolchain_artifact(android.X86_64_ANDROID_AVD)\n"
-          assert old in text, "Unexpected linux_common.py AVD toolchain implementation"
-          linux_common.write_text(
-              text.replace(old, "        # CI builds do not need the emulator AVD toolchain.\n", 1)
-          )
-
-          toolchains = Path("python/mozbuild/mozbuild/toolchains.py")
-          text = toolchains.read_text()
-          old = (
-              '    params = {"level": os.environ.get("MOZ_SCM_LEVEL", "3"), '
-              '"files_changed": []}\n'
-          )
-          new = (
-              '    params = {\n'
-              '        "level": os.environ.get("MOZ_SCM_LEVEL", "3"),\n'
-              '        "files_changed": [],\n'
-              '        "repository_type": "git",\n'
-              '        "head_repository": "https://github.com/mozilla-firefox/firefox",\n'
-              '        "base_repository": "https://github.com/mozilla-firefox/firefox",\n'
-              '        "head_rev": os.environ.get("MOZILLA_CENTRAL_REV", ""),\n'
-              "    }\n"
-          )
-          assert old in text, "Unexpected toolchains.py taskgraph parameters"
-          text = text.replace(old, new, 1)
-
-          old_alias = "    aliased = {}\n"
-          new_alias = "\n".join([
-              "    for data in tasks_data.values():",
-              '        optimization = data.get("optimization") or {}',
-              '        index_search = list(optimization.get("index-search", []))',
-              "        for index in list(index_search):",
-              '            marker = ".hash."',
-              "            if marker in index:",
-              '                latest = index.split(marker, 1)[0] + ".latest"',
-              "                if latest not in index_search:",
-              "                    index_search.append(latest)",
-              "        if index_search:",
-              '            optimization["index-search"] = index_search',
-              "",
-              "    aliased = {}",
-              "",
-          ])
-          assert old_alias in text, "Unexpected toolchains.py alias section"
-          text = text.replace(old_alias, new_alias, 1)
-          toolchains.write_text(text)
-          PY
+          test "$(git -C mozilla-central rev-parse HEAD)" = "$MOZILLA_CENTRAL_REV"
+          mkdir -p "$RUNNER_TEMP/arfox-provenance"
+          echo "ARFOX_DOWNLOAD_PROVENANCE=$RUNNER_TEMP/arfox-provenance" >> "$GITHUB_ENV"
+          echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
+          python3 fork/tools/ci/patch_mozilla_build.py mozilla-central
 
       - name: Bootstrap build environment
         working-directory: mozilla-central
@@ -130,7 +99,7 @@ jobs:
       - name: Configure Android build
         working-directory: mozilla-central
         run: |
-          echo "MOZ_ARTIFACT_REVISION=$MOZILLA_CENTRAL_REV" >> "$GITHUB_ENV"
+          test "$MOZ_ARTIFACT_REVISION" = "$MOZILLA_CENTRAL_REV"
           echo 'ac_add_options --target=aarch64' >> mozconfig
           ./mach configure --enable-bootstrap=no-update
 
@@ -148,9 +117,150 @@ jobs:
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: ./mach gradle fenix:assembleDebug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      # Preserve the already-built pinned APK before a runner interruption in the hard test gate.
+      # This short-lived diagnostic artifact is intentionally not the canonical test-passed artifact.
+      - name: Record configured Android tools before tests
+        timeout-minutes: 3
+        if: env.ARFOX_STABLE_RUN != 'true'
+        working-directory: mozilla-central
+        run: |
+          ./mach environment --format=json --verbose --output "$RUNNER_TEMP/arfox-mach-environment.json"
+
+      - name: Verify test-pending APK identity and provenance
+        timeout-minutes: 5
+        if: env.ARFOX_STABLE_RUN != 'true'
+        id: pending_apk_provenance
+        run: |
+          python3 fork/tools/ci/build_provenance.py \
+            --source mozilla-central --fork fork \
+            --mach-environment "$RUNNER_TEMP/arfox-mach-environment.json" \
+            --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output test-pending-build-provenance.json \
+            --github-output "$GITHUB_OUTPUT"
+          cp test-pending-build-provenance.json "$RUNNER_TEMP/arfox-test-pending-provenance.json"
+
+      - name: Upload test-pending APK (diagnostics only)
+        timeout-minutes: 5
+        if: env.ARFOX_STABLE_RUN != 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
         with:
-          name: fenix-debug-apk
-          path: mozilla-central/**/gradle/build/mobile/android/fenix/app/outputs/apk/debug/*.apk
+          name: ${{ env.ARFOX_APK_ARTIFACT_NAME }}-test-pending
+          path: |
+            ${{ steps.pending_apk_provenance.outputs.apk_path }}
+            test-pending-build-provenance.json
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      # Reclaim JVM state from assembly before the expensive Fenix unit-test worker starts.
+      # This is best-effort maintenance, never a substitute for the hard regression gate.
+      - name: Stop idle Gradle daemons before tests
+        timeout-minutes: 1
+        if: env.ARFOX_STABLE_RUN != 'true'
+        working-directory: mozilla-central
+        run: |
+          python3 -u "$GITHUB_WORKSPACE/fork/tools/ci/runner_resources.py" --once before-stop || true
+          if timeout --signal=TERM --kill-after=5s 40s ./mach gradle --stop; then
+            echo "Gradle daemon stop completed."
+          else
+            status=$?
+            echo "::warning::Gradle daemon stop exited $status; mandatory tests still run."
+          fi
+          python3 -u "$GITHUB_WORKSPACE/fork/tools/ci/runner_resources.py" --once after-stop || true
+
+      - name: Run focused Arfox JVM regression tests
+        timeout-minutes: 30
+        working-directory: mozilla-central
+        env:
+          MOZ_GRADLE_MAX_HEAP: 3g
+          GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
+        run: |
+          # The pinned mach wrapper's MOZ_GRADLE_MAX_HEAP option overrides a full
+          # org.gradle.jvmargs argument. Keep the same 3g maximum and other pinned
+          # upstream settings, but start the fresh test daemon at 512m instead of 2g.
+          # Stable dispatch retains its dynamic upstream JVM settings.
+          if [ "${ARFOX_STABLE_RUN:-false}" != "true" ]; then
+            # A configured GRADLE_FLAGS substitution takes precedence over this
+            # step's environment in mach. Fall back to the existing 3g guard if set.
+            if python3 -c 'import json, sys; raise SystemExit(bool(json.load(open(sys.argv[1]))["substs"].get("GRADLE_FLAGS", "")))' "$RUNNER_TEMP/arfox-mach-environment.json"; then
+              export MOZ_GRADLE_MAX_HEAP=""
+              export GRADLE_FLAGS="$GRADLE_FLAGS '-Dorg.gradle.jvmargs=-Xmx3g -Xms512m -XX:MaxMetaspaceSize=6g -XX:+HeapDumpOnOutOfMemoryError -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m'"
+            else
+              echo "::warning::Configured Gradle flags unavailable or nonempty; retaining existing 3g heap guard."
+            fi
+          fi
+          # Numeric-only, best-effort sampling in the live log; no JVM arguments,
+          # environment variables, URLs or user data. The sampler exits with this shell.
+          python3 -u "$GITHUB_WORKSPACE/fork/tools/ci/runner_resources.py" --parent-pid "$$" &
+          sampler_pid=$!
+          stop_sampler() {
+            if jobs -pr | grep -Fxq "$sampler_pid"; then
+              kill "$sampler_pid" 2>/dev/null || true
+            fi
+            wait "$sampler_pid" 2>/dev/null || true
+          }
+          trap stop_sampler EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+          test_status=0
+          run_focused_jvm() {
+            local result
+            if "$@"; then
+              return 0
+            else
+              result=$?
+              echo "::error::Focused JVM task $3 failed (exit $result)"
+              test_status=1
+            fi
+          }
+          run_focused_jvm ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest' --tests '*ArfoxToolbarPositionTest' --tests '*ArfoxMenuContextTest' --tests '*ArfoxMenuLayoutTest' --tests '*FenixMenuItemTest' --tests '*MenuItemProvidersFactoryTest' --tests '*SettingsMenuItemProviderTest' --tests '*ArfoxTabManagerSafeFrameTest' --tests '*TabManagerFloatingToolbarTest' --tests '*TabManagementFragmentTest' --tests '*TabLayoutTest' --tests '*ArfoxQuickPageItemProviderTest' --tests '*ArfoxPageAvailabilityProviderTest' --tests 'org.mozilla.fenix.components.menu.MenuTelemetryMiddlewareTest' --tests '*ArfoxPrivateTabSearchImeTest' --tests '*TabSearchReducerTest' --tests '*TabSearchMiddlewareTest' --tests '*TabSearchNavigationMiddlewareTest' --tests '*TabsTrayStoreReducerTest' --tests '*TabsTrayTelemetryMiddlewareTest' --tests '*TabSearchStateTest' --tests 'org.mozilla.fenix.components.toolbar.BrowserToolbarMiddlewareTest' --tests '*ShareSheetLauncherTest' --tests 'org.mozilla.fenix.components.menu.middleware.MenuMiddlewareTest' --tests 'org.mozilla.fenix.browser.menu.MoreMenuItemsProviderTest' --tests 'org.mozilla.fenix.splashscreen.SplashScreenManagerTest' --tests 'org.mozilla.fenix.tabstray.ui.tabitems.ArfoxTabGroupMenuButtonTest' --tests 'org.mozilla.fenix.components.LogMiddlewareTest' --tests 'org.mozilla.fenix.home.toolbar.BrowserToolbarMiddlewareTest' --tests 'org.mozilla.fenix.bookmarks.BookmarkMenuItemProviderTest' --tests 'org.mozilla.fenix.components.TabCollectionViewObserverTest' --tests 'org.mozilla.fenix.gecko.ArfoxGeckoLoggingTest' --tests 'org.mozilla.fenix.compose.ThumbnailFallbackContentTest' --tests 'org.mozilla.fenix.compose.ArfoxFaviconCompositionLoadTest'
+          run_focused_jvm ./mach gradle :components:browser-thumbnails:testDebugUnitTest --tests '*OwnedThumbnailRequestTest' --tests '*BrowserThumbnailsTest' --tests '*ThumbnailStorageMutationOrderTest'
+          run_focused_jvm ./mach gradle :components:compose-browser-toolbar:testDebugUnitTest --tests '*ArfoxBottomDock*Test' --tests '*ArfoxActiveBrowsingTrayCompositionTest' --tests '*ArfoxBrowsingTrayGeometryTest' --tests '*ArfoxOriginAccessibilityTest' --tests '*ArfoxOriginTextTest'
+          run_focused_jvm ./mach gradle :components:compose-menu:testDebugUnitTest --tests '*MenuTest' --tests '*ArfoxMenuStatusColorTest' --tests '*ArfoxMenuStatusCompositionTest'
+          run_focused_jvm ./mach gradle :components:browser-engine-gecko:testDebugUnitTest --tests '*GeckoEngineViewTest'
+          run_focused_jvm ./mach gradle :components:feature-toolbar:testDebugUnitTest --tests 'mozilla.components.feature.toolbar.ToolbarBehaviorControllerTest'
+          run_focused_jvm ./mach gradle :components:ui-widgets:testDebugUnitTest --tests 'mozilla.components.ui.widgets.behavior.ViewYTranslationStrategyTest'
+          run_focused_jvm ./mach gradle :components:compose-base:testDebugUnitTest --tests 'mozilla.components.compose.base.progressbar.ArfoxAnimatedProgressBarCacheTest'
+          if [ "$test_status" -ne 0 ]; then
+            echo "One or more focused JVM tasks failed; canonical APK upload is blocked."
+          fi
+          exit "$test_status"
+
+      - name: Record configured Android tools
+        timeout-minutes: 3
+        working-directory: mozilla-central
+        run: |
+          ./mach environment --format=json --verbose --output "$RUNNER_TEMP/arfox-mach-environment.json"
+
+      - name: Verify build identity and generate APK provenance
+        timeout-minutes: 5
+        id: apk_provenance
+        run: |
+          python3 fork/tools/ci/build_provenance.py \
+            --source mozilla-central --fork fork \
+            --mach-environment "$RUNNER_TEMP/arfox-mach-environment.json" \
+            --downloads "$ARFOX_DOWNLOAD_PROVENANCE" --output build-provenance.json \
+            --github-output "$GITHUB_OUTPUT"
+          if [ "$ARFOX_STABLE_RUN" != "true" ]; then
+            python3 fork/tools/ci/verify_checkpoint.py \
+              "$RUNNER_TEMP/arfox-test-pending-provenance.json" build-provenance.json
+          fi
+
+      - name: Upload APK
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
+        with:
+          name: ${{ env.ARFOX_APK_ARTIFACT_NAME }}
+          path: |
+            ${{ steps.apk_provenance.outputs.apk_path }}
+            build-provenance.json
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload reviewed stable overlay candidate
+        timeout-minutes: 5
+        if: env.ARFOX_STABLE_RUN == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4 reviewed revision
+        with:
+          name: arfox-stable-overlay-patch
+          path: arfox-overlay-on-stable.patch
           if-no-files-found: error

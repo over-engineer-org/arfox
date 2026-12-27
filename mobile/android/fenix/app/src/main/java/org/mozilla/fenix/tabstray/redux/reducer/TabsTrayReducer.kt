@@ -10,9 +10,12 @@ import org.mozilla.fenix.tabstray.redux.action.TabGroupAction
 import org.mozilla.fenix.tabstray.redux.action.TabSearchAction
 import org.mozilla.fenix.tabstray.redux.action.TabsTrayAction
 import org.mozilla.fenix.tabstray.redux.ext.withStorageUpdate
-import org.mozilla.fenix.tabstray.redux.state.TabSearchState
+import org.mozilla.fenix.tabstray.redux.state.Page
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState
 import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.DragProcessingState
+import org.mozilla.fenix.tabstray.redux.state.currentLocalSearchResults
+import org.mozilla.fenix.tabstray.redux.state.isLocalTabSearchActive
+import org.mozilla.fenix.tabstray.redux.state.isLocalTabSearchAllowed
 import org.mozilla.fenix.tabstray.redux.store.TabsTrayStore
 
 /** The default state of the synced tabs expanded state, which is true. */
@@ -51,19 +54,31 @@ internal object TabsTrayReducer {
 
                 // Navigation Actions
                 is TabsTrayAction.TabSearchClicked -> {
-                    state.copy(backStack = state.backStack + TabManagerNavDestination.TabSearch)
+                    if (state.backStack.lastOrNull() != TabManagerNavDestination.Root || !state.isLocalTabSearchAllowed) {
+                        state
+                    } else {
+                        state.copy(
+                            backStack = state.backStack + TabManagerNavDestination.TabSearch,
+                            tabSearchState = state.tabSearchState.reset(),
+                        )
+                    }
                 }
 
                 is TabsTrayAction.NavigateBackInvoked -> handleNavigateBack(state)
-                is TabsTrayAction.PageSelected -> state.copy(selectedPage = action.page)
+                is TabsTrayAction.PageSelected -> {
+                    if (state.selectedPage == action.page) state else clearTabSearch(state).copy(selectedPage = action.page)
+                }
 
                 // Delegated Actions
                 is TabSearchAction -> TabSearchActionReducer.reduce(state, action)
                 is TabGroupAction -> TabGroupActionReducer.reduce(state, action)
 
                 // UI State / No-op Actions
-                is TabsTrayAction.UpdatePbmLockStatus ->
-                    state.copy(privateBrowsing = state.privateBrowsing.copy(isLocked = action.isLocked))
+                is TabsTrayAction.UpdatePbmLockStatus -> {
+                    // A private search is a separate destination. Do not leave it visible if the private tray locks.
+                    val nextState = state.copy(privateBrowsing = state.privateBrowsing.copy(isLocked = action.isLocked))
+                    if (action.isLocked && state.selectedPage == Page.PrivateTabs) clearTabSearch(nextState) else nextState
+                }
 
                 // Drag actions
                 is TabsTrayAction.TabDragStart,
@@ -231,7 +246,18 @@ internal object TabsTrayReducer {
     private fun handleTabUpdates(state: TabsTrayState, action: TabsTrayAction): TabsTrayState {
         return when (action) {
             is TabsTrayAction.UpdateSelectedTabId -> state.copy(selectedTabId = action.tabId)
-            is TabsTrayAction.TabDataUpdateReceived -> state.withStorageUpdate(storageUpdate = action.tabStorageUpdate)
+            is TabsTrayAction.TabDataUpdateReceived -> {
+                val updated = state.withStorageUpdate(storageUpdate = action.tabStorageUpdate)
+                if (updated.isLocalTabSearchActive && updated.tabSearchState.searchResults.isNotEmpty()) {
+                    updated.copy(
+                        tabSearchState = updated.tabSearchState.copy(
+                            searchResults = updated.currentLocalSearchResults(updated.tabSearchState.searchResults),
+                        ),
+                    )
+                } else {
+                    updated
+                }
+            }
             is TabsTrayAction.PersistedUiStateUpdateReceived ->
                 state.copy(
                     tabGroupState =
@@ -263,6 +289,15 @@ internal object TabsTrayReducer {
         }
     }
 
+    private fun clearTabSearch(state: TabsTrayState): TabsTrayState = state.copy(
+        tabSearchState = state.tabSearchState.reset(),
+        backStack = if (state.backStack.lastOrNull() == TabManagerNavDestination.TabSearch) {
+            state.popBackStack()
+        } else {
+            state.backStack
+        },
+    )
+
     private fun handleNavigateBack(state: TabsTrayState): TabsTrayState {
         val lastBackStackEntry = state.backStack.lastOrNull()
         return when {
@@ -280,11 +315,7 @@ internal object TabsTrayReducer {
 
             state.mode is TabsTrayState.Mode.Select -> state.copy(mode = TabsTrayState.Mode.Normal)
 
-            lastBackStackEntry == TabManagerNavDestination.TabSearch ->
-                state.copy(
-                    tabSearchState = TabSearchState(query = "", searchResults = emptyList()),
-                    backStack = state.popBackStack(),
-                )
+            lastBackStackEntry == TabManagerNavDestination.TabSearch -> clearTabSearch(state)
 
             else -> state.copy(backStack = state.popBackStack())
         }

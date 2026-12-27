@@ -7,8 +7,10 @@ package mozilla.components.compose.menu.ui
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -92,6 +94,8 @@ private const val FOCUS_MOVE_TIMEOUT_MS = ANIMATION_DURATION_MS.toLong()
  * @param badge An optional badge to show.
  * @param actionButtonText An optional text to show in the expanded button indicator.
  * @param state The state of this menu item.
+ * @param collapseTitle An optional explicit title when expanded. Used with a retained header: collapsing changes
+ *   only local UI state and removes the children immediately, never dispatching an expansion event.
  */
 @Composable
 fun ExpandableHeaderItem(
@@ -109,6 +113,7 @@ fun ExpandableHeaderItem(
     badge: MenuItemBadge? = null,
     actionButtonText: Text? = null,
     state: MenuItemState = DEFAULT,
+    collapseTitle: MenuItemTitle? = null,
 ) {
     var isExpanded by rememberSaveable { mutableStateOf(false) }
     var headerHeight by remember { mutableIntStateOf(0) }
@@ -126,17 +131,19 @@ fun ExpandableHeaderItem(
 
     if (!hideOnExpand || !isExpanded) {
         ExpandableMenuItemHeader(
-            title = title,
+            title = if (isExpanded) collapseTitle ?: title else title,
             isExpanded = isExpanded,
             onClick = {
                 isExpanded = !isExpanded
                 shouldMoveFocus =
                     hideOnExpand && isExpanded && subMenuItems.isNotEmpty() && context.isTouchExplorationEnabled()
-                onClickEvent?.let { onInteraction(it) }
+                if (isExpanded || collapseTitle == null) {
+                    onClickEvent?.let { onInteraction(it) }
+                }
             },
             modifier = modifier.onSizeChanged { headerHeight = it.height },
             role = role,
-            contentDescription = contentDescription,
+            contentDescription = if (isExpanded && collapseTitle != null) null else contentDescription,
             summary = summary,
             icon = icon,
             showNewIndicator = showNewIndicator,
@@ -146,26 +153,34 @@ fun ExpandableHeaderItem(
         )
     }
 
-    // Sub-items replacing their header start from its height, so that the menu only grows when expanding.
-    MenuItemAnimation(isExpanded = isExpanded, initialHeight = if (hideOnExpand) headerHeight else 0) {
-        subMenuItems.forEachIndexed { index, item ->
-            MenuListItem(
-                title = item.title,
-                contentDescription = item.contentDescription,
-                modifier = Modifier.clip(MaterialTheme.shapes.extraSmall),
-                role = item.role,
-                summary = item.summary,
-                icon = item.icon,
-                showNewIndicator = item.showNewIndicator,
-                badge = item.badge,
-                actionButton = item.actionButton,
-                trailingIcon = item.trailingIcon,
-                state = item.state,
-                onClickEvent = item.onClickEvent,
-                onShownEvent = item.onShownEvent,
-                onInteraction = onInteraction,
-                isAccessibilityFocusTarget = shouldMoveFocus && index == 0,
-            )
+    // Retained headers must remove the whole child composition immediately when collapsed.
+    // Keeping an exit AnimatedVisibility alive can retain its last interactive content.
+    // Native non-opt-in headers still use their original enter/exit animation.
+    if (isExpanded || collapseTitle == null) {
+        MenuItemAnimation(
+            isExpanded = isExpanded,
+            initialHeight = if (hideOnExpand) headerHeight else 0,
+            animateEntryOnMount = collapseTitle != null,
+        ) {
+            subMenuItems.forEachIndexed { index, item ->
+                MenuListItem(
+                    title = item.title,
+                    contentDescription = item.contentDescription,
+                    modifier = Modifier.clip(MaterialTheme.shapes.extraSmall),
+                    role = item.role,
+                    summary = item.summary,
+                    icon = item.icon,
+                    showNewIndicator = item.showNewIndicator,
+                    badge = item.badge,
+                    actionButton = item.actionButton,
+                    trailingIcon = item.trailingIcon,
+                    state = item.state,
+                    onClickEvent = item.onClickEvent,
+                    onShownEvent = item.onShownEvent,
+                    onInteraction = onInteraction,
+                    isAccessibilityFocusTarget = shouldMoveFocus && index == 0,
+                )
+            }
         }
     }
 }
@@ -211,7 +226,7 @@ internal fun ExpandableMenuItemHeader(
     Row(
         modifier =
             modifier
-                .background(MaterialTheme.colorScheme.surfaceBright)
+                .background(menuItemSurfaceColor())
                 .defaultMinSize(
                     minHeight =
                         when (summary) {
@@ -264,46 +279,45 @@ internal fun ExpandableMenuItemHeader(
 private fun MenuItemAnimation(
     isExpanded: Boolean,
     initialHeight: Int,
+    animateEntryOnMount: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = isExpanded,
-        enter =
-            expandVertically(
-                expandFrom = Alignment.Top,
-                initialHeight = { fullHeight -> initialHeight.coerceAtMost(fullHeight) },
+    val enter =
+        expandVertically(
+            expandFrom = Alignment.Top,
+            initialHeight = { fullHeight -> initialHeight.coerceAtMost(fullHeight) },
+            animationSpec =
+                tween(
+                    durationMillis = ANIMATION_DURATION_MS,
+                    easing = LinearEasing,
+                ),
+        ) +
+            fadeIn(
                 animationSpec =
                     tween(
                         durationMillis = ANIMATION_DURATION_MS,
                         easing = LinearEasing,
                     ),
-            ) +
-                fadeIn(
-                    animationSpec =
-                        tween(
-                            durationMillis = ANIMATION_DURATION_MS,
-                            easing = LinearEasing,
-                        )
+            )
+    val exit =
+        shrinkVertically(
+            shrinkTowards = Alignment.Top,
+            animationSpec =
+                tween(
+                    durationMillis = ANIMATION_DURATION_MS,
+                    easing = LinearEasing,
                 ),
-        exit =
-            shrinkVertically(
-                shrinkTowards = Alignment.Top,
+        ) +
+            fadeOut(
                 animationSpec =
                     tween(
                         durationMillis = ANIMATION_DURATION_MS,
                         easing = LinearEasing,
                     ),
-            ) +
-                fadeOut(
-                    animationSpec =
-                        tween(
-                            durationMillis = ANIMATION_DURATION_MS,
-                            easing = LinearEasing,
-                        )
-                ),
-    ) {
+            )
+    val animatedContent: @Composable AnimatedVisibilityScope.() -> Unit = {
         // Impression tracking is disabled while animations are playing -
-        // we start counting visible time only after the animation has finished
+        // we start counting visible time only after the animation has finished.
         val impressionsEnabled =
             transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
         CompositionLocalProvider(LocalMenuImpressionsEnabled provides impressionsEnabled) {
@@ -311,6 +325,15 @@ private fun MenuItemAnimation(
                 content()
             }
         }
+    }
+
+    if (animateEntryOnMount) {
+        // The retained header drops this animation on collapse, so a new mount must start collapsed
+        // to preserve the original expansion animation.
+        val visibility = remember { MutableTransitionState(false).apply { targetState = true } }
+        AnimatedVisibility(visibleState = visibility, enter = enter, exit = exit, content = animatedContent)
+    } else {
+        AnimatedVisibility(visible = isExpanded, enter = enter, exit = exit, content = animatedContent)
     }
 }
 

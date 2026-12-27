@@ -14,6 +14,9 @@ import android.os.Build
 import android.service.chooser.ChooserAction
 import androidx.annotation.RequiresApi
 import com.google.zxing.WriterException
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +38,16 @@ internal const val PRINT_ACTION = "org.mozilla.fenix.ACTION_PRINT"
 internal const val TAB_ID_KEY = "tabID"
 internal const val SEND_TO_DEVICES_ACTION = "org.mozilla.fenix.ACTION_SEND_TO_DEVICES"
 internal const val QR_CODE_URI_KEY = "qr_code_uri"
+
+/**
+ * Stable cache name (without extension) for the exact URL encoded into the QR image.
+ * Avoids aliasing distinct URLs with the same String.hashCode without creating a new file on every share.
+ * The digest is not a secret or a guarantee of transient cache cleanup.
+ */
+internal fun qrCacheFileName(url: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(url.toByteArray(Charsets.UTF_8))
+    return "arfox-qr-${digest.toHexString()}"
+}
 
 /** The chooser actions that can be added to the share intent chooser in the native share sheet. */
 enum class ShareSheetChooserAction {
@@ -197,6 +210,15 @@ class DefaultShareSheetLauncher(
         private const val PRINT_REQUEST_CODE_OFFSET = 1
         private const val SEND_TO_DEVICES_REQUEST_CODE_OFFSET = 2
         private const val QR_CODE_REQUEST_CODE_OFFSET = 3
+
+        // Intent extras are not part of PendingIntent identity. Use a process-scoped, non-content
+        // identifier for each QR/Send action, including repeat shares of the same tab or URL.
+        // Cancel rather than update an older handle if an unexpected identity collision occurs.
+        private val chooserActionIdentityPrefix by lazy { UUID.randomUUID().toString() }
+        private val chooserActionSequence = AtomicLong()
+
+        private fun newChooserActionIdentifier() =
+            "$chooserActionIdentityPrefix:${chooserActionSequence.incrementAndGet()}"
     }
 
     override fun showSystemShareSheet(
@@ -215,12 +237,16 @@ class DefaultShareSheetLauncher(
         if (id != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             scope.launch {
                 val qrCodeAction =
-                    withContext(ioDispatcher) {
-                        sendQRCodeChooserAction(
-                            context = applicationContext,
-                            url = displayUrl,
-                            id = id,
-                        )
+                    if (ShareSheetChooserAction.QR_CODE in chooserActions) {
+                        withContext(ioDispatcher) {
+                            sendQRCodeChooserAction(
+                                context = applicationContext,
+                                url = displayUrl,
+                                id = id,
+                            )
+                        }
+                    } else {
+                        null
                     }
 
                 shareDelegate.shareWithChooserActions(
@@ -287,7 +313,7 @@ class DefaultShareSheetLauncher(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             scope.launch {
                 val qrCodeAction =
-                    if (urls.size == 1) {
+                    if (urls.size == 1 && ShareSheetChooserAction.QR_CODE in chooserActions) {
                         withContext(ioDispatcher) {
                             sendQRCodeChooserAction(
                                 context = applicationContext,
@@ -390,6 +416,7 @@ class DefaultShareSheetLauncher(
         val actionIntent =
             Intent(context, homeActivityClass).apply {
                 action = SEND_TO_DEVICES_ACTION
+                identifier = newChooserActionIdentifier()
                 putStringArrayListExtra(SendToDevicesDialogFragment.EXTRA_URLS, ArrayList(urls))
                 putStringArrayListExtra(SendToDevicesDialogFragment.EXTRA_TITLES, ArrayList(titles))
                 putExtra(
@@ -408,7 +435,7 @@ class DefaultShareSheetLauncher(
                 context,
                 urls.joinToString().hashCode() + SEND_TO_DEVICES_REQUEST_CODE_OFFSET,
                 actionIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
 
         return ChooserAction.Builder(
@@ -479,11 +506,12 @@ class DefaultShareSheetLauncher(
                 return null
             }
 
-        val qrCodeUri = cacheHelper.saveBitmapToCache(context, qrCodeBitmap, url.hashCode().toString())
+        val qrCodeUri = cacheHelper.saveBitmapToCache(context, qrCodeBitmap, qrCacheFileName(url))
         val icon = Icon.createWithResource(context, iconsR.drawable.mozac_ic_qr_code_24)
 
         val displayIntent =
             Intent(context, homeActivityClass).apply {
+                identifier = newChooserActionIdentifier()
                 putExtra(QR_CODE_URI_KEY, qrCodeUri.toString())
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
             }
@@ -497,7 +525,7 @@ class DefaultShareSheetLauncher(
                     url.hashCode() + QR_CODE_REQUEST_CODE_OFFSET
                 },
                 displayIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         return ChooserAction.Builder(
                 icon,

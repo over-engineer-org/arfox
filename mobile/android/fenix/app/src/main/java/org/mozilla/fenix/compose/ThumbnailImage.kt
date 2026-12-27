@@ -23,7 +23,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -39,6 +38,7 @@ import mozilla.components.compose.base.utils.LocalUnderTest
 import mozilla.components.compose.base.utils.inComposePreview
 import mozilla.components.concept.base.images.ImageLoadRequest
 import mozilla.components.concept.engine.utils.ABOUT_HOME_URL
+import mozilla.components.ui.icons.R as iconsR
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.components
 import org.mozilla.fenix.tabstray.TabsTrayTraceTag
@@ -75,9 +75,8 @@ fun ThumbnailImage(
         modifier = modifier,
         alignment = alignment,
         fallbackContent = {
-            FallbackContent(
-                tabUrl = tabThumbnailImageData.tabUrl,
-                icon = tabThumbnailImageData.tabIcon,
+            ThumbnailFallbackContent(
+                tabThumbnailImageData = tabThumbnailImageData,
                 modifier = modifier,
                 contentDescription = contentDescription,
             )
@@ -119,9 +118,9 @@ fun ThumbnailImage(
             val storage = components.core.thumbnailStorage
 
             DisposableEffect(request) {
-                if (!state.hasLoaded) {
+                val loadJob = if (!state.hasLoaded) {
                     scope.launch {
-                        val thumbnailBitmap = storage.loadThumbnail(request).await()
+                        val thumbnailBitmap = storage.loadThumbnailForCaller(request)
                         thumbnailBitmap?.prepareToDraw()
                         state =
                             ThumbnailImageState(
@@ -129,9 +128,14 @@ fun ThumbnailImage(
                                 hasLoaded = true,
                             )
                     }
+                } else {
+                    null
                 }
 
                 onDispose {
+                    // Cancellation owns the worker request as well as this UI state. The storage
+                    // helper discards any decoded bitmap abandoned before delivery.
+                    loadJob?.cancel()
                     // Recycle the bitmap to liberate the RAM. Without this, a list of [ThumbnailImage]
                     // will bloat the memory. This is a trade-off, however, as the bitmap
                     // will be re-fetched if this Composable is disposed and re-loaded.
@@ -164,20 +168,21 @@ fun ThumbnailImage(
 /**
  * The fallback content when a tab thumbnail bitmap is unavailable.
  *
- * If a favicon is available through [tab], this icon will be used. Otherwise, a new favicon will be fetched.
+ * Use an existing tab icon when available. Never start a favicon load for a private thumbnail merely because
+ * the screenshot and local icon are unavailable; show a bundled offline placeholder instead.
  *
- * @param tabUrl The tab's URL
- * @param icon Icon used for fallback content
+ * @param tabThumbnailImageData The tab URL, privacy mode and optional local icon.
  * @param modifier [Modifier] used to draw the image content.
  * @param contentDescription Optional text used by accessibility services to describe what this content represents.
  */
 @Composable
-private fun FallbackContent(
-    tabUrl: String,
-    icon: ImageBitmap?,
+internal fun ThumbnailFallbackContent(
+    tabThumbnailImageData: TabThumbnailImageData,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
 ) {
+    val icon = tabThumbnailImageData.tabIcon
+    val tabUrl = tabThumbnailImageData.tabUrl
     Box(
         modifier = modifier.background(color = MaterialTheme.colorScheme.surfaceContainerLowest).fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -199,9 +204,16 @@ private fun FallbackContent(
                 contentDescription = null,
                 modifier = Modifier.size(FallbackIconSize).clip(MaterialTheme.shapes.small),
             )
+        } else if (tabThumbnailImageData.isPrivate) {
+            Image(
+                painter = painterResource(id = iconsR.drawable.mozac_ic_globe_24),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(FallbackIconSize).clip(MaterialTheme.shapes.small),
+            )
         } else {
             Favicon(
                 url = tabUrl,
+                isPrivate = false,
                 size = FallbackIconSize,
             )
         }
@@ -240,9 +252,13 @@ private fun ThumbnailImagePreview() {
                 modifier = Modifier.size(50.dp).background(color = MaterialTheme.colorScheme.information),
             )
 
-            FallbackContent(
-                tabUrl = ABOUT_HOME_URL,
-                icon = null,
+            ThumbnailFallbackContent(
+                tabThumbnailImageData = TabThumbnailImageData(
+                    tabUrl = ABOUT_HOME_URL,
+                    tabId = "preview",
+                    tabIcon = null,
+                    isPrivate = false,
+                ),
                 modifier = Modifier.size(50.dp),
             )
         }

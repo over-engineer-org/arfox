@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -627,12 +628,139 @@ class MenuTest {
             next(action)
         }
 
+    @Test
+    fun `layered menu keeps customized groups and native action dispatch`() {
+        val events = mutableListOf<MenuAction>()
+        val first = row("First").copy(items = listOf(item("First").copy(onClickEvent = LayeredFirst)))
+        val second = row("Second").copy(items = listOf(item("Second").copy(onClickEvent = LayeredSecond)))
+        val store = setMenu(listOf(first, second), middleware = recording(events), layeredChrome = true)
+        val firstBefore = composeTestRule.onNodeWithText("First").getUnclippedBoundsInRoot()
+        val secondBefore = composeTestRule.onNodeWithText("Second").getUnclippedBoundsInRoot()
+        assertTrue(firstBefore.top < secondBefore.top)
+        composeTestRule.onNodeWithText("First").performClick()
+
+        composeTestRule.runOnIdle { store.dispatch(MenuAction.Update(listOf(second, first))) }
+        val firstAfter = composeTestRule.onNodeWithText("First").getUnclippedBoundsInRoot()
+        val secondAfter = composeTestRule.onNodeWithText("Second").getUnclippedBoundsInRoot()
+        assertTrue(secondAfter.top < firstAfter.top)
+        composeTestRule.onNodeWithText("Second").performClick()
+        assertEquals(listOf<MenuAction>(LayeredFirst, LayeredSecond), events.filterIsInstance<MenuEvent>())
+    }
+
+    @Test
+    fun `layered quick actions share a capsule without shrinking native clickable targets`() {
+        val events = mutableListOf<MenuAction>()
+        val header = iconsGrid().copy(items = (1..5).map {
+            item("Quick $it").copy(onClickEvent = LayeredFirst)
+        })
+        setMenu(listOf(header, row("Action")), middleware = recording(events), layeredChrome = true)
+        composeTestRule.onNodeWithTag("ARFOX_MENU_QUICK_ACTIONS", useUnmergedTree = true)
+            .assertHeightIsAtLeast(48.dp)
+        for (index in 1..5) {
+            composeTestRule.onNodeWithContentDescription("Quick $index")
+                .assertWidthIsAtLeast(48.dp)
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+        }
+        assertEquals(List<MenuAction>(5) { LayeredFirst }, events.filterIsInstance<MenuEvent>())
+    }
+
+    @Test
+    fun `layered menu keeps sticky controls visible and scrollable actions reachable`() {
+        setMenu(
+            listOf(stickyGroup("Header")) + List(16) { row("Action $it") } + stickyGroup("Footer"),
+            layeredChrome = true,
+        )
+        composeTestRule.onNodeWithContentDescription("Header").assertIsDisplayed()
+        composeTestRule.onNode(hasScrollAction()).performScrollToNode(hasText("Action 15"))
+        composeTestRule.onNodeWithText("Action 15").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Header").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Footer").assertIsDisplayed()
+    }
+
+    @Test
+    fun `floating menu shows a host label without replacing or shrinking native sticky controls`() {
+        val events = mutableListOf<MenuAction>()
+        val header = iconsGrid().copy(items = listOf(
+            item("Back").copy(onClickEvent = LayeredFirst),
+            item("Forward").copy(onClickEvent = LayeredSecond),
+            item("Reload").copy(onClickEvent = LayeredFirst),
+        ))
+        setMenu(
+            listOf(row("Library"), header),
+            middleware = recording(events),
+            layeredChrome = true,
+            floatingChrome = true,
+            stickyContextLabel = "example.com",
+        )
+        composeTestRule.onNodeWithTag("ARFOX_MENU_SITE_CONTEXT", useUnmergedTree = true).assertIsDisplayed()
+        for (title in listOf("Back", "Forward", "Reload")) {
+            composeTestRule.onNodeWithContentDescription(title)
+                .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).performClick()
+        }
+        assertEquals(listOf(LayeredFirst, LayeredSecond, LayeredFirst), events.filterIsInstance<MenuEvent>())
+        composeTestRule.onNodeWithText("Library").assertIsDisplayed()
+    }
+
+    @Test
+    fun `floating menu omits optional context if all customized controls require the space`() {
+        setMenu(
+            listOf(iconsGrid(), row("Action")),
+            layeredChrome = true,
+            floatingChrome = true,
+            stickyContextLabel = "example.com",
+        )
+        composeTestRule.onNodeWithTag("ARFOX_MENU_SITE_CONTEXT", useUnmergedTree = true).assertDoesNotExist()
+        (1..5).forEach { index ->
+            composeTestRule.onNodeWithContentDescription("Icon $index")
+                .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
+        }
+    }
+
+    @Test
+    fun `primary page actions have a single ordered three-tile row above Find`() {
+        val events = mutableListOf<MenuAction>()
+        val groupId = "arfox_primary_page_actions"
+        val titles = listOf("Reader", "Copy link", "Share")
+        val group = MenuItemsGroup.Grid(
+            id = groupId,
+            items = titles.map { title ->
+                item(title).copy(contentDescription = Text.String(title), onClickEvent = LayeredFirst)
+            },
+        )
+        setMenu(
+            listOf(group, row("Find on page")),
+            middleware = recording(events),
+            layeredChrome = true,
+            floatingChrome = true,
+            primaryActionsGroupId = groupId,
+        )
+        val bounds = titles.map { title ->
+            composeTestRule.onNodeWithContentDescription(title)
+                .assertHeightIsAtLeast(72.dp)
+                .assertWidthIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        }
+        assertTrue(bounds[0].left < bounds[1].left && bounds[1].left < bounds[2].left)
+        val findBounds = composeTestRule.onNodeWithText("Find on page").getUnclippedBoundsInRoot()
+        assertTrue(bounds.all { it.bottom <= findBounds.top })
+        titles.forEach { title -> composeTestRule.onNodeWithContentDescription(title).performClick() }
+        assertEquals(List<MenuAction>(3) { LayeredFirst }, events.filterIsInstance<MenuEvent>())
+    }
+
+    private data object LayeredFirst : MenuEvent
+    private data object LayeredSecond : MenuEvent
+
     private fun setMenu(
         groups: List<MenuItemsGroup>,
         attribution: MenuAttribution? = null,
         middleware: List<Middleware<MenuState, MenuAction>> = emptyList(),
         maxHeight: Dp = 300.dp,
         menuOffset: Dp = 0.dp,
+        layeredChrome: Boolean = false,
+        floatingChrome: Boolean = false,
+        stickyContextLabel: String? = null,
+        primaryActionsGroupId: String? = null,
     ): MenuStore {
         val store = MenuStore(initialState = MenuState(groups, attribution), middleware = middleware)
         composeTestRule.setContent {
@@ -641,6 +769,10 @@ class MenuTest {
                     Menu(
                         store,
                         Modifier.offset(y = menuOffset).width(320.dp).heightIn(max = maxHeight).testTag("menu"),
+                        layeredChrome = layeredChrome,
+                        floatingChrome = floatingChrome,
+                        stickyContextLabel = stickyContextLabel,
+                        primaryActionsGroupId = primaryActionsGroupId,
                     )
                 }
             }
