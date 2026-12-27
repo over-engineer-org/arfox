@@ -7,8 +7,10 @@ package mozilla.components.compose.menu.ui
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -151,10 +153,15 @@ fun ExpandableHeaderItem(
         )
     }
 
-    // Sub-items replacing their header start from its height, so that the menu only grows when expanding.
-    MenuItemAnimation(isExpanded = isExpanded, initialHeight = if (hideOnExpand) headerHeight else 0) {
-        // Explicit collapse must make hidden actions unavailable immediately, even during the exit animation.
-        if (isExpanded || collapseTitle == null) {
+    // Retained headers must remove the whole child composition immediately when collapsed.
+    // Keeping an exit AnimatedVisibility alive can retain its last interactive content.
+    // Native non-opt-in headers still use their original enter/exit animation.
+    if (isExpanded || collapseTitle == null) {
+        MenuItemAnimation(
+            isExpanded = isExpanded,
+            initialHeight = if (hideOnExpand) headerHeight else 0,
+            animateEntryOnMount = collapseTitle != null,
+        ) {
             subMenuItems.forEachIndexed { index, item ->
                 MenuListItem(
                     title = item.title,
@@ -272,46 +279,45 @@ internal fun ExpandableMenuItemHeader(
 private fun MenuItemAnimation(
     isExpanded: Boolean,
     initialHeight: Int,
+    animateEntryOnMount: Boolean,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    AnimatedVisibility(
-        visible = isExpanded,
-        enter =
-            expandVertically(
-                expandFrom = Alignment.Top,
-                initialHeight = { fullHeight -> initialHeight.coerceAtMost(fullHeight) },
+    val enter =
+        expandVertically(
+            expandFrom = Alignment.Top,
+            initialHeight = { fullHeight -> initialHeight.coerceAtMost(fullHeight) },
+            animationSpec =
+                tween(
+                    durationMillis = ANIMATION_DURATION_MS,
+                    easing = LinearEasing,
+                ),
+        ) +
+            fadeIn(
                 animationSpec =
                     tween(
                         durationMillis = ANIMATION_DURATION_MS,
                         easing = LinearEasing,
                     ),
-            ) +
-                fadeIn(
-                    animationSpec =
-                        tween(
-                            durationMillis = ANIMATION_DURATION_MS,
-                            easing = LinearEasing,
-                        )
+            )
+    val exit =
+        shrinkVertically(
+            shrinkTowards = Alignment.Top,
+            animationSpec =
+                tween(
+                    durationMillis = ANIMATION_DURATION_MS,
+                    easing = LinearEasing,
                 ),
-        exit =
-            shrinkVertically(
-                shrinkTowards = Alignment.Top,
+        ) +
+            fadeOut(
                 animationSpec =
                     tween(
                         durationMillis = ANIMATION_DURATION_MS,
                         easing = LinearEasing,
                     ),
-            ) +
-                fadeOut(
-                    animationSpec =
-                        tween(
-                            durationMillis = ANIMATION_DURATION_MS,
-                            easing = LinearEasing,
-                        )
-                ),
-    ) {
+            )
+    val animatedContent: @Composable AnimatedVisibilityScope.() -> Unit = {
         // Impression tracking is disabled while animations are playing -
-        // we start counting visible time only after the animation has finished
+        // we start counting visible time only after the animation has finished.
         val impressionsEnabled =
             transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
         CompositionLocalProvider(LocalMenuImpressionsEnabled provides impressionsEnabled) {
@@ -319,6 +325,15 @@ private fun MenuItemAnimation(
                 content()
             }
         }
+    }
+
+    if (animateEntryOnMount) {
+        // The retained header drops this animation on collapse, so a new mount must start collapsed
+        // to preserve the original expansion animation.
+        val visibility = remember { MutableTransitionState(false).apply { targetState = true } }
+        AnimatedVisibility(visibleState = visibility, enter = enter, exit = exit, content = animatedContent)
+    } else {
+        AnimatedVisibility(visible = isExpanded, enter = enter, exit = exit, content = animatedContent)
     }
 }
 

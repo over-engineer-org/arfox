@@ -4,6 +4,7 @@
 
 package org.mozilla.fenix.bookmarks
 
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -36,6 +37,7 @@ import mozilla.components.concept.storage.BookmarkNodeType
 import mozilla.components.concept.storage.BookmarksStorage
 import mozilla.components.ui.icons.R as iconsR
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mozilla.fenix.NavGraphDirections
 import org.mozilla.fenix.R
 import org.mozilla.fenix.components.AppStore
@@ -47,6 +49,7 @@ import org.mozilla.fenix.components.menu.fake.reachableEvents
 import org.mozilla.fenix.components.menu.store.MenuAction
 import org.mozilla.fenix.components.metrics.MetricsUtils
 
+@RunWith(AndroidJUnit4::class)
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarkMenuItemProviderTest {
     private val addBookmark: BookmarksUseCase.AddBookmarksUseCase = mockk()
@@ -217,6 +220,7 @@ class BookmarkMenuItemProviderTest {
         coVerify(exactly = 1) { storage.getBookmarksWithUrl(TEST_URL) }
 
         store.dispatch(ContentAction.UpdateUrlAction(TAB_ID, nextUrl))
+        assertEquals(nextUrl, store.state.tabs.single().content.url)
         oldResult.complete(Result.success(listOf(bookmark)))
         runCurrent()
 
@@ -306,6 +310,7 @@ class BookmarkMenuItemProviderTest {
             )
             runCurrent()
             store.dispatch(ContentAction.UpdateUrlAction(customId, nextUrl))
+            assertEquals(nextUrl, store.state.customTabs.single().content.url)
             result.complete(Result.success(listOf(bookmark)))
             runCurrent()
 

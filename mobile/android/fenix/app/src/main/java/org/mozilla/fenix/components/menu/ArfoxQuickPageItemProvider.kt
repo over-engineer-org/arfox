@@ -27,15 +27,45 @@ import mozilla.telemetry.glean.private.NoExtras
 import org.mozilla.fenix.GleanMetrics.Events
 import org.mozilla.fenix.GleanMetrics.ReaderMode
 import org.mozilla.fenix.R
+import org.mozilla.fenix.browser.ShareMenuItemProvider
 import org.mozilla.fenix.components.AppStore
 import org.mozilla.fenix.components.appstate.AppAction
 
 internal enum class ArfoxQuickPageAction { Reader, Copy }
 
+/** The displayed page identity, not just the selected-tab ID. Never print its potentially private URLs. */
+internal data class ArfoxPageActionOwner(
+    private val tabId: String,
+    private val contentUrl: String,
+    private val pageUrl: String?,
+    private val privateTab: Boolean,
+    private val readerActive: Boolean,
+) {
+    override fun toString() = "ArfoxPageActionOwner"
+
+    companion object {
+        fun from(tab: TabSessionState) = ArfoxPageActionOwner(
+            tabId = tab.id,
+            contentUrl = tab.content.url,
+            pageUrl = tab.getUrl(),
+            privateTab = tab.content.private,
+            readerActive = tab.readerState.active,
+        )
+    }
+}
+
 internal data class ArfoxQuickPageEvent(
     val action: ArfoxQuickPageAction,
-    val tabId: String,
+    val owner: ArfoxPageActionOwner,
 ) : MenuEvent
+
+/** Keeps native event routing and telemetry while binding the rendered row to its page. */
+internal data class ArfoxBoundPageEvent(
+    val nativeEvent: MenuEvent,
+    val owner: ArfoxPageActionOwner,
+) : MenuEvent {
+    override fun toString() = "ArfoxBoundPageEvent"
+}
 
 /** Supplies the two additional controls through the native menu provider/event router. */
 internal class ArfoxQuickPageItemProvider(
@@ -68,7 +98,11 @@ internal class ArfoxQuickPageItemProvider(
         return StandardMenuItem(
             title = MenuItemTitle(Text.Resource(label)),
             icon = MenuItemIconRes(icon),
-            onClickEvent = if (enabled && tab != null) ArfoxQuickPageEvent(action, tab.id) else null,
+            onClickEvent = if (enabled && tab != null) {
+                ArfoxQuickPageEvent(action, ArfoxPageActionOwner.from(tab))
+            } else {
+                null
+            },
             state = when {
                 !enabled -> MenuItemState.DISABLED
                 action == ArfoxQuickPageAction.Reader && readerActive -> MenuItemState.ACTIVE
@@ -85,7 +119,7 @@ internal class ArfoxQuickPageItemProvider(
 
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
         val clicked = event as? ArfoxQuickPageEvent ?: return
-        val tab = currentTab()?.takeIf { it.id == clicked.tabId } ?: return
+        val tab = currentTab()?.takeIf { ArfoxPageActionOwner.from(it) == clicked.owner } ?: return
         if (clicked.action != action || item(tab).onClickEvent == null) return
         when (action) {
             ArfoxQuickPageAction.Reader -> {
@@ -127,8 +161,17 @@ internal class ArfoxPageAvailabilityProvider(
     }
 
     private fun guardItems(items: List<MenuItem>, tab: TabSessionState?): List<MenuItem> =
-        if (canAct(tab)) items else items.map {
-            (it as? StandardMenuItem)?.copy(onClickEvent = null, state = MenuItemState.DISABLED) ?: it
+        items.map { item ->
+            if (item !is StandardMenuItem) return@map item
+            if (tab == null || !canAct(tab)) {
+                item.copy(onClickEvent = null, state = MenuItemState.DISABLED)
+            } else {
+                item.copy(
+                    onClickEvent = item.onClickEvent?.let { event ->
+                        ArfoxBoundPageEvent(event, ArfoxPageActionOwner.from(tab))
+                    },
+                )
+            }
         }
 
     override val itemsFlow: StateFlow<List<MenuItem>> = combine(delegate.itemsFlow, browserStore.stateFlow) { items, state ->
@@ -139,11 +182,23 @@ internal class ArfoxPageAvailabilityProvider(
         guardItems(delegate.itemsFlow.value, target.browserSessionFrom(browserStore.state) as? TabSessionState),
     )
 
-    override fun handles(event: MenuEvent): Boolean = delegate.handles(event)
+    override fun handles(event: MenuEvent): Boolean =
+        event is ArfoxBoundPageEvent && delegate.handles(event.nativeEvent)
 
     override fun onEvent(event: MenuEvent, menu: MenuHost) {
-        if (canAct(target.browserSessionFrom(browserStore.state) as? TabSessionState)) {
-            delegate.onEvent(event, menu)
+        val clicked = event as? ArfoxBoundPageEvent ?: return
+        val tab = target.browserSessionFrom(browserStore.state) as? TabSessionState ?: return
+        if (!delegate.handles(clicked.nativeEvent) || !canAct(tab) ||
+            ArfoxPageActionOwner.from(tab) != clicked.owner
+        ) return
+
+        // Native Share normally resolves the selected tab at event time. Pass our validated
+        // immutable snapshot instead of reading selection a second time. Find still starts
+        // the native current-page feature; this guard covers its menu dispatch boundary.
+        if (delegate is ShareMenuItemProvider) {
+            delegate.shareSession(tab, menu)
+        } else {
+            delegate.onEvent(clicked.nativeEvent, menu)
         }
     }
 }

@@ -15,6 +15,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.browser.state.action.ReaderAction
 import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.ReaderState
@@ -79,7 +81,7 @@ class ArfoxQuickPageItemProviderTest {
                 })
                 assertDisabled(preview)
                 val menu = FakeMenuHost()
-                preview.onEvent(ArfoxQuickPageEvent(action, TAB_ID), menu)
+                preview.onEvent(ArfoxQuickPageEvent(action, ArfoxPageActionOwner.from(tab)), menu)
                 assertFalse(menu.isUsed)
             }
         }
@@ -100,7 +102,7 @@ class ArfoxQuickPageItemProviderTest {
         assertEquals(MenuItemTitle(Text.Resource(R.string.browser_menu_read)), item.title)
         val event = assertNotNull(item.onClickEvent)
         assertTrue(quickReader.handles(event))
-        assertFalse(quickReader.handles(ArfoxQuickPageEvent(ArfoxQuickPageAction.Copy, TAB_ID)))
+        assertFalse(quickReader.handles(ArfoxQuickPageEvent(ArfoxQuickPageAction.Copy, ArfoxPageActionOwner.from(readable))))
 
         val menu = FakeMenuHost()
         quickReader.onEvent(event, menu)
@@ -200,6 +202,51 @@ class ArfoxQuickPageItemProviderTest {
     }
 
     @Test
+    fun `queued Reader and Copy cannot act on a different URL in the same tab`() = runTest {
+        val tab = createTab(url = ARTICLE, id = TAB_ID, readerState = ReaderState(readerable = true))
+        val store = selectedStore(tab)
+        val reader = provider(ArfoxQuickPageAction.Reader, store)
+        val copy = provider(ArfoxQuickPageAction.Copy, store)
+        val oldReader = assertNotNull(item(reader).onClickEvent)
+        val oldCopy = assertNotNull(item(copy).onClickEvent)
+
+        store.dispatch(ContentAction.UpdateUrlAction(TAB_ID, NEW_PAGE))
+        assertEquals(NEW_PAGE, store.state.tabs.single().content.url)
+
+        val copyMenu = FakeMenuHost()
+        val readerMenu = FakeMenuHost()
+        copy.onEvent(oldCopy, copyMenu)
+        reader.onEvent(oldReader, readerMenu)
+
+        assertFalse(copyMenu.isUsed)
+        assertFalse(readerMenu.isUsed)
+        verify(exactly = 0) { mockClipboard.text = any() }
+        verify(exactly = 0) { appStore.dispatch(AppAction.ReaderViewAction.ReaderViewStarted) }
+        verify(exactly = 0) { appStore.dispatch(AppAction.ReaderViewAction.ReaderViewDismissed) }
+    }
+
+    @Test
+    fun `queued Reader open cannot become close when mode changes without changing the underlying URL`() = runTest {
+        val tab = createTab(
+            url = ARTICLE,
+            id = TAB_ID,
+            readerState = ReaderState(readerable = true, active = false, activeUrl = ARTICLE),
+        )
+        val store = selectedStore(tab)
+        val reader = provider(ArfoxQuickPageAction.Reader, store)
+        val open = assertNotNull(item(reader).onClickEvent)
+        store.dispatch(ReaderAction.UpdateReaderActiveAction(TAB_ID, true))
+        assertTrue(store.state.tabs.single().readerState.active)
+
+        val menu = FakeMenuHost()
+        reader.onEvent(open, menu)
+
+        assertFalse(menu.isUsed)
+        verify(exactly = 0) { appStore.dispatch(AppAction.ReaderViewAction.ReaderViewStarted) }
+        verify(exactly = 0) { appStore.dispatch(AppAction.ReaderViewAction.ReaderViewDismissed) }
+    }
+
+    @Test
     fun `inactive Reader URL is stale and normal copy must use the current page instead`() = runTest {
         val tab = createTab(
             url = NEW_PAGE,
@@ -228,7 +275,7 @@ class ArfoxQuickPageItemProviderTest {
             val quick = provider(action, store)
             assertDisabled(quick)
             val menu = FakeMenuHost()
-            quick.onEvent(ArfoxQuickPageEvent(action, TAB_ID), menu)
+            quick.onEvent(ArfoxQuickPageEvent(action, ArfoxPageActionOwner.from(blank)), menu)
             assertFalse(menu.isUsed)
         }
         verify(exactly = 0) { mockClipboard.text = ARTICLE }

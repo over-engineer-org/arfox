@@ -26,6 +26,7 @@ import mozilla.components.compose.browser.toolbar.store.BrowserToolbarInteractio
 import mozilla.components.compose.browser.toolbar.store.ToolbarGravity
 import mozilla.components.compose.browser.toolbar.ui.Origin
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,7 +68,7 @@ class ArfoxOriginAccessibilityTest {
             gravity.value = ToolbarGravity.Top
         }
         origin.assertHasClickAction().performClick()
-        origin.performSemanticsAction(SemanticsActions.OnLongClick) { it() }
+        origin.performSemanticsAction(SemanticsActions.OnLongClick) { assertTrue(it()) }
         compose.runOnIdle { assertEquals(listOf(Edit, Edit, OpenLongPress), events) }
     }
 

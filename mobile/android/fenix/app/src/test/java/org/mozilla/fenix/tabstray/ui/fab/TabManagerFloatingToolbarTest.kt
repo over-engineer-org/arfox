@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -37,7 +39,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.util.concurrent.atomic.AtomicBoolean
 import mozilla.components.browser.state.state.createTab
+import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.base.theme.Theme
 import mozilla.components.compose.base.theme.ardiaDarkColorScheme
 import mozilla.components.compose.base.theme.ardiaLightColorScheme
@@ -314,7 +318,8 @@ class TabManagerFloatingToolbarTest {
         composeTestRule.setContent {
             val density = Density(LocalDensity.current.density, fontScale)
             CompositionLocalProvider(LocalDensity provides density, LocalLayoutDirection provides direction) {
-                FirefoxTheme {
+                // Real Firefox/ARFOX tokens, without the mocked application's theme provider.
+                FirefoxTheme(theme = Theme.Light) {
                     Column(Modifier.width(320.dp)) {
                         TabsTrayBanner(
                             state = state,
@@ -455,30 +460,44 @@ class TabManagerFloatingToolbarTest {
                 privateBrowsing = TabsTrayState.PrivateBrowsingState(tabs = testTabs),
             ),
         )
+        val lockedStateCommitted = AtomicBoolean(false)
         composeTestRule.setContent {
             FirefoxTheme(theme = Theme.Private) {
+                val renderedState = current.value
                 TabManagerFloatingToolbar(
-                    state = current.value,
+                    state = renderedState,
                     onAction = {},
                     onTabPageClick = {},
                     onOpenNewNormalTabClicked = {},
                     onOpenNewPrivateTabClicked = {},
                     onSyncedTabsFabClicked = {},
                 )
+                // Observe the exact state passed into the real toolbar, only after composition applies.
+                SideEffect { lockedStateCommitted.set(renderedState.privateBrowsing.isLocked) }
             }
         }
         composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).assertExists()
+        assertTrue("Unlocked toolbar was composed", !lockedStateCommitted.get())
         composeTestRule.mainClock.autoAdvance = false
         try {
+            val lockRequestedAt = composeTestRule.mainClock.currentTime
             composeTestRule.runOnIdle {
                 current.value = current.value.copy(
                     privateBrowsing = current.value.privateBrowsing.copy(isLocked = true),
                 )
+                // Deliver this external snapshot write before stepping the virtual frame clock.
+                Snapshot.sendApplyNotifications()
             }
-            composeTestRule.mainClock.advanceTimeBy(32L)
+            // Wait for the committed locked composition, never for a fading toolbar to disappear.
+            composeTestRule.mainClock.advanceTimeUntil(timeoutMillis = 64L) { lockedStateCommitted.get() }
+            composeTestRule.waitForIdle()
             composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).assertDoesNotExist()
             composeTestRule.onNodeWithTag("ARFOX_TRAY_PRIVATE_SWITCH").assertDoesNotExist()
             composeTestRule.onNodeWithTag(TabsTrayTestTag.TAB_SEARCH_ICON).assertDoesNotExist()
+            assertTrue(
+                "Locked composition removes all targets before an ordinary exit fade could finish",
+                composeTestRule.mainClock.currentTime - lockRequestedAt < ArdiaTokens.Motion.HOVER_OUT_MS,
+            )
         } finally {
             composeTestRule.mainClock.autoAdvance = true
         }

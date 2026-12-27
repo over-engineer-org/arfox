@@ -1056,9 +1056,38 @@ class BrowserToolbarMiddleware(
         }
     }
 
+    /** Exact page and privacy owner of asynchronously formatted toolbar origin text. */
+    private data class PageOriginOwner(
+        val tabId: String,
+        val url: String,
+        val searchTerms: String,
+        val isPrivate: Boolean,
+    )
+
+    private data class PageOriginSnapshot(
+        val owner: PageOriginOwner?,
+        val isShowingTabReloadCover: Boolean,
+    )
+
+    private fun BrowserState.pageOriginOwner(): PageOriginOwner? =
+        selectedTab?.let { tab ->
+            PageOriginOwner(
+                tabId = tab.id,
+                url = tab.content.url,
+                searchTerms = tab.content.searchTerms,
+                isPrivate = tab.content.private,
+            )
+        }
+
+    private fun currentPageOriginSnapshot() =
+        PageOriginSnapshot(
+            owner = browserStore.state.pageOriginOwner(),
+            isShowingTabReloadCover = browserScreenStore.state.isShowingTabReloadCover,
+        )
+
     private fun observePageOriginUpdates(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
-            distinctUntilChangedBy { it.selectedTab?.content?.url }
+            distinctUntilChangedBy { it.pageOriginOwner() }
                 .collect {
                     updateCurrentPageOrigin(store)
                     updateEndBrowserActions(store)
@@ -1094,11 +1123,9 @@ class BrowserToolbarMiddleware(
     }
 
     private fun updateCurrentPageOrigin(store: Store<BrowserToolbarState, BrowserToolbarAction>) = scope.launch {
-        val url =
-            browserStore.state.selectedTab?.content?.url?.let {
-                it.applyRegistrableDomainSpan(publicSuffixList)
-            }
-        val searchTerms = browserStore.state.selectedTab?.content?.searchTerms ?: ""
+        val snapshot = currentPageOriginSnapshot()
+        val url = snapshot.owner?.url?.applyRegistrableDomainSpan(publicSuffixList)
+        val searchTerms = snapshot.owner?.searchTerms.orEmpty()
 
         val baseDisplayUrl = url?.let { originalUrl ->
             if (originalUrl.toString() == ABOUT_HOME_URL) {
@@ -1111,7 +1138,7 @@ class BrowserToolbarMiddleware(
             }
         }
         val displayUrl =
-            if (browserScreenStore.state.isShowingTabReloadCover && !baseDisplayUrl.isNullOrEmpty()) {
+            if (snapshot.isShowingTabReloadCover && !baseDisplayUrl.isNullOrEmpty()) {
                 TextUtils.concat(
                     uiContext.getText(R.string.browser_toolbar_cached_page_indicator),
                     " | ",
@@ -1120,6 +1147,9 @@ class BrowserToolbarMiddleware(
             } else {
                 baseDisplayUrl
             }
+
+        // Domain formatting may suspend. Never publish text from an older selected page or cover state.
+        if (currentPageOriginSnapshot() != snapshot) return@launch
 
         store.dispatch(
             BrowserDisplayToolbarAction.PageOriginUpdated(
@@ -1234,13 +1264,31 @@ class BrowserToolbarMiddleware(
         }
     }
 
+    /**
+     * Select the fields that determine native history/story navigation, not a new Array identity.
+     * The selected tab still causes a refresh even if the next tab has identical history flags.
+     */
+    private data class PageNavigationStatusKey(
+        val tabId: String,
+        val url: String,
+        val restored: Boolean,
+        val canGoBack: Boolean,
+        val canGoForward: Boolean,
+    )
+
     private fun observePageNavigationStatus(store: Store<BrowserToolbarState, BrowserToolbarAction>) {
         browserStore.observeWhileActive {
-            distinctUntilChangedBy {
-                arrayOf(
-                    it.selectedTab?.content?.canGoBack,
-                    it.selectedTab?.content?.canGoForward,
-                )
+            distinctUntilChangedBy { state ->
+                state.selectedTab?.let { tab ->
+                    PageNavigationStatusKey(
+                        tabId = tab.id,
+                        // Native Back also recognizes current-session story URLs, even without engine history.
+                        url = tab.content.url,
+                        restored = tab.restored,
+                        canGoBack = tab.content.canGoBack,
+                        canGoForward = tab.content.canGoForward,
+                    )
+                }
             }
                 .collect {
                     updateStartBrowserActions(store)

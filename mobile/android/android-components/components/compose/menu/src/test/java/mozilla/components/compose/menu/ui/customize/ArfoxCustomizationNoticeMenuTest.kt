@@ -51,6 +51,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w360dp-h800dp")
@@ -127,6 +128,8 @@ class ArfoxCustomizationNoticeMenuTest {
         assertEquals(listOf("Translate", "Print", "Desktop site"), store.state.items.map { it.id })
     }
 
+    // Legacy text layout reports a single line regardless of its width.
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test
     fun `large type policy notice wraps without truncation or click action`() {
         composeTestRule.setContent {

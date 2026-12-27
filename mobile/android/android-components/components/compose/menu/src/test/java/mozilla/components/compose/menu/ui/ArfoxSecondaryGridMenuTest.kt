@@ -35,9 +35,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w720dp-h1280dp")
+// Legacy Paint reports one pixel per character; real font measurement is essential for this grid.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ArfoxSecondaryGridMenuTest {
     @get:Rule val composeTestRule = createComposeRule()
 

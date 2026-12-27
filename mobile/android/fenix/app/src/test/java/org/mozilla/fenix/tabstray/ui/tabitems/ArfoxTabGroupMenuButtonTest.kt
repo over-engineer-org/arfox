@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import mozilla.components.compose.base.theme.Theme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -132,7 +133,8 @@ class ArfoxTabGroupMenuButtonTest {
                 LocalLayoutDirection provides direction,
                 LocalTabManagementFeatureHelper provides featureHelper,
             ) {
-                FirefoxTheme {
+                // Real Firefox/ARFOX tokens, without the mocked application's theme provider.
+                FirefoxTheme(theme = Theme.Light) {
                     Column(Modifier.width(320.dp)) {
                         TabGroupRow(
                             tabGroup = group,

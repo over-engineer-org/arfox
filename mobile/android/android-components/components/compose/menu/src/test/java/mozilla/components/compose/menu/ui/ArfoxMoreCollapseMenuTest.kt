@@ -4,6 +4,7 @@
 
 package mozilla.components.compose.menu.ui
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
@@ -65,9 +66,11 @@ class ArfoxMoreCollapseMenuTest {
         composeTestRule.mainClock.autoAdvance = false
         try {
             composeTestRule.onNodeWithText(LESS).performSemanticsAction(SemanticsActions.OnClick)
+            composeTestRule.runOnUiThread { Snapshot.sendApplyNotifications() }
             composeTestRule.mainClock.advanceTimeBy(32L)
-            composeTestRule.onNodeWithText(CHILD, useUnmergedTree = true).assertDoesNotExist()
+            // Prove the collapse state has committed before checking the unmerged child tree.
             assertHeader(MORE, expanded = false)
+            composeTestRule.onNodeWithText(CHILD, useUnmergedTree = true).assertDoesNotExist()
         } finally {
             composeTestRule.mainClock.autoAdvance = true
         }
