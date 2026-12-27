@@ -1729,7 +1729,7 @@ class BrowserToolbarMiddlewareTest {
         }
 
     @Test
-    fun `GIVEN menu customization is on and an extension update notification WHEN extensions is hidden, shown and hidden again THEN the menu button highlight follows`() =
+    fun `GIVEN a pending extension update WHEN customization hides or shows Extensions THEN pinned Home menu stays highlighted until notification removal`() =
         runTest {
             every { testContext.components.settings.isMenuCustomizationScreenEnabled } returns true
             val appStore =
@@ -1747,7 +1747,7 @@ class BrowserToolbarMiddlewareTest {
                         )
                 )
             val sectionsInfoFlow = MutableStateFlow<Map<String, CustomizedSectionInfo>?>(extensionsHidden)
-            val (_, toolbarStore) =
+            val (middleware, toolbarStore) =
                 buildMiddlewareAndAddToStore(
                     appStore = appStore,
                     menuCustomizationRepository =
@@ -1755,9 +1755,11 @@ class BrowserToolbarMiddlewareTest {
                 )
             testDispatcher.scheduler.advanceUntilIdle()
             assertEquals(
-                expected = expectedMenuButton(false),
+                expected = expectedMenuButton(true),
                 actual = toolbarStore.state.displayState.browserActionsEnd[1] as ActionButtonRes,
             )
+
+            assertTrue((middleware.buildHomeAction(HomeToolbarAction.Menu) as ActionButtonRes).highlighted)
 
             sectionsInfoFlow.value =
                 mapOf(
@@ -1783,9 +1785,20 @@ class BrowserToolbarMiddlewareTest {
             testDispatcher.scheduler.advanceUntilIdle()
 
             assertEquals(
+                expected = expectedMenuButton(true),
+                actual = toolbarStore.state.displayState.browserActionsEnd[1] as ActionButtonRes,
+            )
+            assertTrue((middleware.buildHomeAction(HomeToolbarAction.Menu) as ActionButtonRes).highlighted)
+
+            appStore.dispatch(
+                AppAction.MenuNotification.RemoveMenuNotification(SupportedMenuNotifications.ExtensionUpdate)
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+            assertEquals(
                 expected = expectedMenuButton(false),
                 actual = toolbarStore.state.displayState.browserActionsEnd[1] as ActionButtonRes,
             )
+            assertFalse((middleware.buildHomeAction(HomeToolbarAction.Menu) as ActionButtonRes).highlighted)
         }
 
     @Test

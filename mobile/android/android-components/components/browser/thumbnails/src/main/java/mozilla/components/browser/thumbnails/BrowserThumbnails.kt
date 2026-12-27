@@ -47,6 +47,8 @@ class BrowserThumbnails(
     /** Starts observing the selected session to listen for when a session finishes loading. */
     override fun start() {
         captureGeneration.incrementAndGet()
+        // A repeated start must not leave a prior load observer running beyond stop().
+        scope?.cancel()
         scope =
             store.flowScoped(dispatcher = dispatcher) { flow ->
                 flow
@@ -135,6 +137,7 @@ class BrowserThumbnails(
     override fun stop() {
         captureGeneration.incrementAndGet()
         scope?.cancel()
+        scope = null
     }
 
     @VisibleForTesting internal var testLowMemory = false

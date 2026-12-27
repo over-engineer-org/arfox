@@ -9,11 +9,9 @@ import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.mozilla.fenix.utils.Settings
 
 /** An interface to persis the state of the splash screen. */
@@ -115,28 +113,22 @@ class SplashScreenManager(
         showSplashScreen(this)
 
         scope.launch {
-            val result = select {
-                async {
+            // Nimbus observers suspend cancellably. A timeout must cancel the waiting operation,
+            // not just unregister its observer and leave the continuation alive for the Activity lifetime.
+            val result = try {
+                withTimeoutOrNull(splashScreenTimeout) {
                     splashScreenOperation.run()
-                    isSplashScreenFinished = true
-                    return@async SplashScreenManagerResult.OperationFinished(
+                    SplashScreenManagerResult.OperationFinished(
                         type = splashScreenOperation.type,
                         dataFetched = splashScreenOperation.dataFetched,
                     )
-                }
-                    .onAwait { it }
-
-                async {
-                    delay(splashScreenTimeout)
-                    return@async SplashScreenManagerResult.TimeoutExceeded(
-                        type = splashScreenOperation.type,
-                        dataFetched = splashScreenOperation.dataFetched,
-                    )
-                }
-                    .onAwait { it }
+                } ?: SplashScreenManagerResult.TimeoutExceeded(
+                    type = splashScreenOperation.type,
+                    dataFetched = splashScreenOperation.dataFetched,
+                )
+            } finally {
+                splashScreenOperation.dispose()
             }
-
-            splashScreenOperation.dispose()
 
             withContext(this@SplashScreenManager.coroutineContext) {
                 isSplashScreenFinished = true

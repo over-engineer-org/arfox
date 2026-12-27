@@ -501,6 +501,7 @@ private fun MultiSelectBanner(
             IconButton(
                 onClick = onExitSelectModeClick,
                 contentDescription = stringResource(id = R.string.tab_tray_close_multiselect_content_description),
+                modifier = Modifier.size(48.dp),
             ) {
                 Icon(
                     painter = painterResource(id = iconsR.drawable.mozac_ic_back_24),
@@ -513,6 +514,7 @@ private fun MultiSelectBanner(
                 onClick = onBookmarkSelectedTabsClick,
                 contentDescription =
                     stringResource(id = R.string.tab_manager_multiselect_menu_item_bookmark_content_description),
+                modifier = Modifier.size(48.dp),
                 enabled = buttonsEnabled,
             ) {
                 Icon(
@@ -525,6 +527,7 @@ private fun MultiSelectBanner(
                 onClick = onCloseSelectedTabsClick,
                 contentDescription =
                     stringResource(id = R.string.tab_manager_multiselect_menu_item_close_content_description),
+                modifier = Modifier.size(48.dp),
                 enabled = buttonsEnabled,
             ) {
                 Icon(
@@ -536,7 +539,7 @@ private fun MultiSelectBanner(
             IconButton(
                 onClick = { showMenu = true },
                 contentDescription = stringResource(id = R.string.tab_tray_multiselect_menu_content_description),
-                modifier = Modifier.testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
+                modifier = Modifier.size(48.dp).testTag(TabsTrayTestTag.THREE_DOT_BUTTON),
                 enabled = buttonsEnabled,
             ) {
                 DropdownMenu(

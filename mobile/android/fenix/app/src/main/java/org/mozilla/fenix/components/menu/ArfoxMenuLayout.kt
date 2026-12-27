@@ -5,7 +5,10 @@
 package org.mozilla.fenix.components.menu
 
 import java.net.URI
+import org.mozilla.fenix.components.appstate.SupportedMenuNotifications
+import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.FenixMenuItem
+import org.mozilla.fenix.components.menu.configuration.HomeMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode
 import org.mozilla.fenix.components.menu.configuration.MenuSectionConfiguration
 
@@ -27,17 +30,38 @@ internal fun arfoxMenuLayout(
     val nav = listOf(FenixMenuItem.Back, FenixMenuItem.Forward, FenixMenuItem.Bookmark, FenixMenuItem.Refresh)
     val relocated = (tiles + FenixMenuItem.FindInPage + FenixMenuItem.Settings + nav + FenixMenuItem.Extensions).toSet()
 
-    fun retain(item: FenixMenuItem): FenixMenuItem? = when {
+    // The fork can configure IP protection both in More and in its native standalone section.
+    // Prefer the standalone section if shown, then any visible top-level occurrence, otherwise
+    // preserve the first chosen nested occurrence. Do not insert a hidden VPN or change its provider.
+    val vpnSection = original.firstOrNull {
+        it.id == BrowserMenuConfiguration.VPN_GROUP_ID && FenixMenuItem.IPProtection in it.items
+    } ?: original.firstOrNull { FenixMenuItem.IPProtection in it.items }
+    var vpnRetained = false
+
+    fun retain(
+        item: FenixMenuItem,
+        section: MenuSectionConfiguration,
+        nested: Boolean = false,
+    ): FenixMenuItem? = when {
         item in relocated -> null
-        item is FenixMenuItem.More -> item.copy(subMenuItems = item.subMenuItems.mapNotNull(::retain))
-            .takeIf { it.subMenuItems.isNotEmpty() }
+        item == FenixMenuItem.IPProtection -> {
+            if (vpnRetained || (vpnSection != null && (nested || section !== vpnSection))) {
+                null
+            } else {
+                vpnRetained = true
+                item
+            }
+        }
+        item is FenixMenuItem.More -> item.copy(
+            subMenuItems = item.subMenuItems.mapNotNull { retain(it, section, nested = true) },
+        ).takeIf { it.subMenuItems.isNotEmpty() }
         else -> item
     }
 
     // Keep native feature controls and user ordering below the fixed page actions and global Settings row.
     // Promotional content may stay accessible farther down rather than occupying the action header.
     val cleaned = original.mapNotNull { section ->
-        val items = section.items.mapNotNull(::retain)
+        val items = section.items.mapNotNull { retain(it, section) }
         if (items.isEmpty()) null else section.copy(items = items, isSticky = false, isFirstScrollingSection = false)
     }
     val (promos, lower) = cleaned.partition {
@@ -88,6 +112,24 @@ internal fun arfoxMenuLayoutForAccessPoint(
     MenuAccessPoint.Home -> arfoxMenuLayout(original, browser = false)
     MenuAccessPoint.External -> original
 }
+
+/**
+ * Match the main ARFOX menu's pinned Extensions row, which remains reachable even when the
+ * original Tools section or Extensions item is hidden. All other native highlight rules remain
+ * tied to the user's saved customization. Only Browser and Home toolbars use this predicate.
+ */
+internal fun arfoxMenuHasNotificationToShow(
+    notifications: Collection<SupportedMenuNotifications>,
+    customizationInfo: CustomizedMenuInfo?,
+    customizedSectionsInfo: Map<String, CustomizedSectionInfo> = emptyMap(),
+    browser: Boolean,
+): Boolean =
+    SupportedMenuNotifications.ExtensionUpdate in notifications ||
+        if (browser) {
+            BrowserMenuConfiguration.hasNotificationToShow(notifications, customizationInfo, customizedSectionsInfo)
+        } else {
+            HomeMenuConfiguration.hasNotificationToShow(notifications, customizationInfo, customizedSectionsInfo)
+        }
 
 /** Page controls are visible, but never operable against a home screen or absent tab. */
 internal fun arfoxPageUrl(url: String?): String? =

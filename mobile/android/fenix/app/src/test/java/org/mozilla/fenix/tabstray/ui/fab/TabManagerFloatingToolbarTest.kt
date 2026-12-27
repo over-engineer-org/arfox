@@ -6,11 +6,14 @@ package org.mozilla.fenix.tabstray.ui.fab
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -23,12 +26,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import mozilla.components.browser.state.state.createTab
@@ -54,6 +60,7 @@ import org.mozilla.fenix.tabstray.redux.state.TabsTrayState.Mode
 import org.mozilla.fenix.tabstray.redux.store.TabsTrayStore
 import org.mozilla.fenix.tabstray.syncedtabs.SyncedTabsListItem
 import org.mozilla.fenix.tabstray.ui.banner.TabDeckHeader
+import org.mozilla.fenix.tabstray.ui.banner.TabsTrayBanner
 import org.mozilla.fenix.theme.FirefoxTheme
 
 @RunWith(AndroidJUnit4::class)
@@ -204,6 +211,154 @@ class TabManagerFloatingToolbarTest {
 
         composeTestRule.onNodeWithTag(TabsTrayTestTag.FAB).assertDoesNotExist()
         composeTestRule.onNodeWithTag(TabsTrayTestTag.THREE_DOT_BUTTON).assertDoesNotExist()
+    }
+
+    @Test
+    fun `compact multi-select header controls have real touch targets and native callbacks`() {
+        val actions = mutableListOf<TabsTrayAction>()
+        var bookmarks = 0
+        var closes = 0
+        var shares = 0
+        setMultiSelectBannerContent(
+            selected = true,
+            onAction = { actions += it },
+            onBookmark = { bookmarks++ },
+            onClose = { closes++ },
+            onShare = { shares++ },
+        )
+
+        assertMultiSelectTargetsFit()
+        multiSelectControl(R.string.tab_tray_close_multiselect_content_description)
+            .assertHasClickAction().performTouchInput { click(Offset(2f, center.y)) }
+        multiSelectControl(R.string.tab_manager_multiselect_menu_item_bookmark_content_description)
+            .assertHasClickAction().performTouchInput { click(Offset(2f, center.y)) }
+        multiSelectControl(R.string.tab_manager_multiselect_menu_item_close_content_description)
+            .assertHasClickAction().performTouchInput { click(Offset(2f, center.y)) }
+        multiSelectControl(R.string.tab_tray_multiselect_menu_content_description)
+            .assertHasClickAction().performTouchInput { click(Offset(2f, center.y)) }
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.SHARE_BUTTON).performClick()
+
+        assertEquals(listOf<TabsTrayAction>(TabsTrayAction.ExitSelectMode), actions)
+        assertEquals(1, bookmarks)
+        assertEquals(1, closes)
+        assertEquals(1, shares)
+    }
+
+    @Test
+    fun `empty multi-select keeps disabled sized targets and only exit actionable`() {
+        val actions = mutableListOf<TabsTrayAction>()
+        var bookmarks = 0
+        var closes = 0
+        var shares = 0
+        setMultiSelectBannerContent(
+            selected = false,
+            onAction = { actions += it },
+            onBookmark = { bookmarks++ },
+            onClose = { closes++ },
+            onShare = { shares++ },
+        )
+
+        assertMultiSelectTargetsFit()
+        listOf(
+            R.string.tab_manager_multiselect_menu_item_bookmark_content_description,
+            R.string.tab_manager_multiselect_menu_item_close_content_description,
+            R.string.tab_tray_multiselect_menu_content_description,
+        ).forEach { description ->
+            multiSelectControl(description).assertIsNotEnabled()
+                .performTouchInput { click(Offset(2f, center.y)) }
+        }
+        composeTestRule.onNodeWithTag(TabsTrayTestTag.SHARE_BUTTON).assertDoesNotExist()
+        multiSelectControl(R.string.tab_tray_close_multiselect_content_description)
+            .assertHasClickAction().performTouchInput { click(Offset(2f, center.y)) }
+
+        assertEquals(listOf<TabsTrayAction>(TabsTrayAction.ExitSelectMode), actions)
+        assertEquals(0, bookmarks)
+        assertEquals(0, closes)
+        assertEquals(0, shares)
+    }
+
+    @Test
+    fun `compact RTL multi-select at large font scale keeps all targets separate and reachable`() {
+        var bookmarks = 0
+        setMultiSelectBannerContent(
+            selected = true,
+            direction = LayoutDirection.Rtl,
+            fontScale = 2f,
+            onBookmark = { bookmarks++ },
+        )
+
+        assertMultiSelectTargetsFit()
+        val back = multiSelectControl(R.string.tab_tray_close_multiselect_content_description)
+            .getUnclippedBoundsInRoot()
+        val more = multiSelectControl(R.string.tab_tray_multiselect_menu_content_description)
+            .getUnclippedBoundsInRoot()
+        assertTrue("Native RTL navigation remains at the logical start", back.left > more.right)
+        multiSelectControl(R.string.tab_manager_multiselect_menu_item_bookmark_content_description)
+            .assertHasClickAction().performTouchInput { click(Offset(2f, center.y)) }
+        assertEquals(1, bookmarks)
+    }
+
+    private fun setMultiSelectBannerContent(
+        selected: Boolean,
+        direction: LayoutDirection = LayoutDirection.Ltr,
+        fontScale: Float = 1f,
+        onAction: (TabsTrayAction) -> Unit = {},
+        onBookmark: () -> Unit = {},
+        onClose: () -> Unit = {},
+        onShare: () -> Unit = {},
+    ) {
+        val state = TabsTrayState(
+            mode = Mode.Select(selectedTabs = if (selected) testTabs.toSet() else emptySet()),
+            normalTabsState = TabsTrayState.NormalTabsState(items = testTabs),
+        )
+        composeTestRule.setContent {
+            val density = Density(LocalDensity.current.density, fontScale)
+            CompositionLocalProvider(LocalDensity provides density, LocalLayoutDirection provides direction) {
+                FirefoxTheme {
+                    Column(Modifier.width(320.dp)) {
+                        TabsTrayBanner(
+                            state = state,
+                            onAction = onAction,
+                            onTabPageIndicatorClicked = {},
+                            onShareSelectedTabsClick = onShare,
+                            onDeleteSelectedTabsClick = onClose,
+                            onBookmarkSelectedTabsClick = onBookmark,
+                            onForceSelectedTabsAsInactiveClick = {},
+                            onTabAutoCloseBannerViewOptionsClick = {},
+                            onTabsTrayPbmLockedClick = {},
+                            onTabsTrayPbmLockedDismiss = {},
+                            onTabAutoCloseBannerDismiss = {},
+                            onTabAutoCloseBannerShown = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun multiSelectControl(description: Int) =
+        composeTestRule.onNodeWithContentDescription(testContext.getString(description))
+
+    private fun assertMultiSelectTargetsFit() {
+        val banner = composeTestRule.onNodeWithTag(TabsTrayTestTag.BANNER_ROOT, useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val bounds = listOf(
+            R.string.tab_tray_close_multiselect_content_description,
+            R.string.tab_manager_multiselect_menu_item_bookmark_content_description,
+            R.string.tab_manager_multiselect_menu_item_close_content_description,
+            R.string.tab_tray_multiselect_menu_content_description,
+        ).map { description ->
+            multiSelectControl(description).assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+                .getUnclippedBoundsInRoot()
+        }.sortedBy { it.left }
+        assertTrue("Click targets stay within the compact header", bounds.all {
+            it.left >= banner.left && it.right <= banner.right &&
+                it.top >= banner.top && it.bottom <= banner.bottom
+        })
+        assertTrue("Click targets do not overlap", bounds.zipWithNext().all { (left, right) ->
+            left.right <= right.left
+        })
     }
 
     @Test

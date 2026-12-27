@@ -2,6 +2,7 @@
 
 import json
 import os
+import shlex
 from pathlib import Path
 import subprocess
 import tempfile
@@ -22,11 +23,45 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 
+ready = Path(os.environ["ARFOX_SAMPLER_READY"])
+sampler_failed = os.environ["ARFOX_SAMPLER_FAIL"] == "true"
+deadline = time.monotonic() + 3
+while not sampler_failed and not ready.exists() and time.monotonic() < deadline:
+    time.sleep(0.02)
+if not sampler_failed and not ready.exists():
+    raise SystemExit("resource sampler fixture did not start")
 with Path(os.environ["ARFOX_FOCUSED_TEST_LOG"]).open("a") as log:
-    log.write(json.dumps(sys.argv[1:]) + "\\n")
+    log.write(json.dumps({
+        "args": sys.argv[1:],
+        "flags": os.environ.get("GRADLE_FLAGS"),
+        "max_heap": os.environ.get("MOZ_GRADLE_MAX_HEAP"),
+    }) + "\\n")
 failures = json.loads(os.environ["ARFOX_FOCUSED_TEST_EXIT_CODES"])
 raise SystemExit(failures.get(sys.argv[2], 0))
+"""
+
+SAMPLER_FIXTURE = """#!/usr/bin/env python3
+import os
+from pathlib import Path
+import signal
+import sys
+import time
+
+
+def stop(*_):
+    Path(os.environ["ARFOX_SAMPLER_STOPPED"]).write_text("stopped")
+    raise SystemExit(0)
+
+
+signal.signal(signal.SIGTERM, stop)
+if os.environ["ARFOX_SAMPLER_FAIL"] == "true":
+    raise SystemExit(19)
+assert sys.argv[1] == "--parent-pid" and int(sys.argv[2]) == os.getppid()
+Path(os.environ["ARFOX_SAMPLER_READY"]).write_text(str(os.getpid()))
+while True:
+    time.sleep(0.1)
 """
 
 
@@ -39,26 +74,61 @@ def focused_test_script():
 
 
 class FocusedJvmGateTests(unittest.TestCase):
-    def run_gate(self, failures):
+    def run_gate(self, failures, stable=False, sampler_failed=False, configured_flags=""):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             mach = root / "mach"
             mach.write_text(MACH_FIXTURE)
             mach.chmod(0o700)
+            sampler = root / "fork/tools/ci/runner_resources.py"
+            sampler.parent.mkdir(parents=True)
+            sampler.write_text(SAMPLER_FIXTURE)
+            ready = root / "sampler-ready"
+            stopped = root / "sampler-stopped"
             log = root / "commands.jsonl"
+            (root / "arfox-mach-environment.json").write_text(
+                json.dumps({"substs": {"GRADLE_FLAGS": configured_flags}})
+            )
             result = subprocess.run(
                 ["bash", "-e", "-o", "pipefail", "-c", focused_test_script()],
                 cwd=root,
                 env={
                     **os.environ,
+                    "GITHUB_WORKSPACE": str(root),
+                    "RUNNER_TEMP": str(root),
+                    "ARFOX_STABLE_RUN": "true" if stable else "false",
+                    "MOZ_GRADLE_MAX_HEAP": "3g",
+                    "GRADLE_FLAGS": "-Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2",
+                    "ARFOX_SAMPLER_FAIL": "true" if sampler_failed else "false",
+                    "ARFOX_SAMPLER_READY": str(ready),
+                    "ARFOX_SAMPLER_STOPPED": str(stopped),
                     "ARFOX_FOCUSED_TEST_LOG": str(log),
                     "ARFOX_FOCUSED_TEST_EXIT_CODES": json.dumps(failures),
                 },
                 text=True,
                 capture_output=True,
                 check=False,
+                timeout=15,
             )
-            commands = [json.loads(line) for line in log.read_text().splitlines()]
+            if not sampler_failed:
+                self.assertTrue(ready.is_file(), result.stderr)
+                self.assertEqual("stopped", stopped.read_text())
+            records = [json.loads(line) for line in log.read_text().splitlines()]
+            commands = [record["args"] for record in records]
+            for record in records:
+                flags = shlex.split(record["flags"])
+                self.assertEqual(["-Pkotlin.daemon.jvmargs=-Xmx2g", "--max-workers=2"], flags[:2])
+                if stable or configured_flags:
+                    self.assertEqual("3g", record["max_heap"])
+                    self.assertEqual(2, len(flags))
+                else:
+                    self.assertEqual("", record["max_heap"])
+                    self.assertEqual(3, len(flags))
+                    self.assertEqual(
+                        "-Dorg.gradle.jvmargs=-Xmx3g -Xms512m -XX:MaxMetaspaceSize=6g "
+                        "-XX:+HeapDumpOnOutOfMemoryError -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m",
+                        flags[2],
+                    )
             self.assertEqual(TASKS, [command[1] for command in commands])
             for command in commands:
                 self.assertEqual("gradle", command[0])
@@ -73,6 +143,21 @@ class FocusedJvmGateTests(unittest.TestCase):
         result = self.run_gate({})
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertNotIn("::error::", result.stdout)
+
+    def test_stable_dispatch_keeps_dynamic_upstream_jvm_options(self):
+        result = self.run_gate({}, stable=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+
+    def test_configured_gradle_flags_retain_existing_heap_guard(self):
+        result = self.run_gate({}, configured_flags="--offline")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("retaining existing 3g heap guard", result.stdout)
+
+    def test_sampler_failure_does_not_change_hard_gate_result(self):
+        self.assertEqual(0, self.run_gate({}, sampler_failed=True).returncode)
+        result = self.run_gate({TASKS[1]: 13}, sampler_failed=True)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(f"{TASKS[1]} failed (exit 13)", result.stdout)
 
     def test_first_failure_does_not_skip_other_suites_or_make_gate_green(self):
         result = self.run_gate({TASKS[0]: 17})

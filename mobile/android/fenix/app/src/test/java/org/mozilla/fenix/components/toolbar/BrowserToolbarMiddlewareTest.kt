@@ -52,6 +52,7 @@ import mozilla.components.browser.state.state.ContentState
 import mozilla.components.browser.state.state.MediaSessionState
 import mozilla.components.browser.state.state.PictureInPictureSession
 import mozilla.components.browser.state.state.PictureInPictureWindowState
+import mozilla.components.browser.state.state.ReaderState
 import mozilla.components.browser.state.state.SearchState
 import mozilla.components.browser.state.state.SecurityInfo
 import mozilla.components.browser.state.state.TabSessionState
@@ -842,6 +843,80 @@ class BrowserToolbarMiddlewareTest {
         assertEquals(currentTab.getUrl(), clipboard.text)
         verify(exactly = 0) { appStore.dispatch(UrlCopiedToClipboard) }
         assertNotNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN inactive Reader View with stale URL WHEN copying THEN copy the current private page sensitively`() {
+        val currentTab =
+            createTab(
+                url = "https://current.example",
+                private = true,
+                readerState = ReaderState(active = false, activeUrl = "https://previous.example"),
+            )
+        val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        verify(exactly = 1) { clipboard.sensitiveText = "https://current.example" }
+        verify(exactly = 0) { clipboard.text = any() }
+        verify { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNotNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN active Reader View with an article URL WHEN copying THEN copy the original article sensitively`() {
+        val currentTab =
+            createTab(
+                url = "moz-extension://reader/index.html",
+                private = true,
+                readerState = ReaderState(active = true, activeUrl = "https://article.example"),
+            )
+        val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        verify(exactly = 1) { clipboard.sensitiveText = "https://article.example" }
+        verify(exactly = 0) { clipboard.text = any() }
+        verify { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNotNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN active Reader View without article URL WHEN copying THEN do not copy or notify`() {
+        val clipboard = ClipboardHandler(testContext).also { it.text = "existing" }
+        val currentTab =
+            createTab(
+                url = "moz-extension://reader/index.html",
+                private = true,
+                readerState = ReaderState(active = true),
+            )
+        val browserStore = BrowserStore(BrowserState(tabs = listOf(currentTab), selectedTabId = currentTab.id))
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore, clipboard = clipboard))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        assertEquals("existing", clipboard.text)
+        verify(exactly = 0) { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNull(Events.copyUrlTapped.testGetValue())
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun `GIVEN no selected tab WHEN copying THEN leave clipboard and notifications unchanged`() {
+        val clipboard = ClipboardHandler(testContext).also { it.text = "existing" }
+        val browserStore = BrowserStore(BrowserState())
+        val toolbarStore = buildStore(buildMiddleware(browserStore = browserStore, clipboard = clipboard))
+
+        toolbarStore.dispatch(CopyToClipboardClicked)
+
+        assertEquals("existing", clipboard.text)
+        verify(exactly = 0) { appStore.dispatch(UrlCopiedToClipboard) }
+        assertNull(Events.copyUrlTapped.testGetValue())
     }
 
     @Test
@@ -3753,7 +3828,7 @@ class BrowserToolbarMiddlewareTest {
         }
 
     @Test
-    fun `GIVEN the user hid the extensions item WHEN an extension update notification is added THEN the menu button is not highlighted`() =
+    fun `GIVEN Extensions is hidden in customization WHEN an update is added or removed THEN the pinned menu highlight follows the notification`() =
         runTest(testDispatcher) {
             settings.isMenuCustomizationScreenEnabled = true
             val sectionsInfoFlow =
@@ -3779,11 +3854,19 @@ class BrowserToolbarMiddlewareTest {
                 AppAction.MenuNotification.AddMenuNotification(SupportedMenuNotifications.ExtensionUpdate)
             )
             testDispatcher.scheduler.advanceUntilIdle()
+            assertTrue((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertTrue((middleware.buildAction(toolbarAction = ToolbarAction.Menu) as ActionButtonRes).highlighted)
+
+            appStore.dispatch(
+                AppAction.MenuNotification.RemoveMenuNotification(SupportedMenuNotifications.ExtensionUpdate)
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
             assertFalse((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertFalse((middleware.buildAction(toolbarAction = ToolbarAction.Menu) as ActionButtonRes).highlighted)
         }
 
     @Test
-    fun `GIVEN the extensions item is hidden and has an update pending WHEN the user shows it again THEN the menu button is highlighted`() =
+    fun `GIVEN a pending extension update WHEN the original Extensions item is hidden or shown THEN the pinned menu stays highlighted`() =
         runTest(testDispatcher) {
             settings.isMenuCustomizationScreenEnabled = true
             val sectionsInfoFlow =
@@ -3809,7 +3892,8 @@ class BrowserToolbarMiddlewareTest {
                 )
             val toolbarStore = buildStore(middleware)
             testDispatcher.scheduler.advanceUntilIdle()
-            assertFalse((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertTrue((toolbarStore.state.displayState.browserActionsEnd[2] as ActionButtonRes).highlighted)
+            assertTrue((middleware.buildAction(toolbarAction = ToolbarAction.Menu) as ActionButtonRes).highlighted)
 
             sectionsInfoFlow.value =
                 mapOf(

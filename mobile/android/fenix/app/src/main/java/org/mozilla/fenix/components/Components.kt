@@ -346,7 +346,8 @@ class Components(
                 middlewares =
                     listOf(
                         ProfileMarkerMiddleware(markerName = "AppStore", profiler = core.engine.profiler),
-                        LogMiddleware(tag = "AppStore", shouldIncludeDetailedData = { Config.channel.isDebug }),
+                        // App actions may also include private download and page data; log only their type.
+                        LogMiddleware(tag = "AppStore"),
                         BlocklistMiddleware(blocklistHandler),
                         PocketMiddleware(
                             lazy { core.pocketStoriesService },

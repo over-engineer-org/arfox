@@ -357,7 +357,8 @@ class Core(
         val middlewareList =
             listOf(
                 ProfileMarkerMiddleware(markerName = "BrowserStore", profiler = engine.profiler),
-                LogMiddleware(tag = "BrowserStore", shouldIncludeDetailedData = { Config.channel.isDebug }),
+                // Keep browser action payloads (including private URLs/headers) out of logs even in debug builds.
+                LogMiddleware(tag = "BrowserStore"),
                 LastAccessMiddleware(),
                 RecentlyClosedMiddleware(recentlyClosedTabsStorage, RECENTLY_CLOSED_MAX, applicationScope),
                 DownloadMiddleware(

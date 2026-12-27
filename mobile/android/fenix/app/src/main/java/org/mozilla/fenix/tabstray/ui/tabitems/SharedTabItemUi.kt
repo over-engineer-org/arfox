@@ -276,7 +276,7 @@ fun TabGroupMenuButton(
             showDropdownMenu = true
         },
         contentDescription = stringResource(R.string.tab_group_three_dot_button_content_description),
-        modifier = modifier.testTag(TabsTrayTestTag.TAB_GROUP_THREE_DOT_BUTTON),
+        modifier = modifier.size(TabHeaderIconTouchTargetSize).testTag(TabsTrayTestTag.TAB_GROUP_THREE_DOT_BUTTON),
         colors = IconButtonDefaults.iconButtonColors(contentColor = LocalContentColor.current),
     ) {
         Icon(

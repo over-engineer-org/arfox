@@ -7,9 +7,15 @@ package org.mozilla.fenix.bookmarks
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.menu.data.MenuItem
@@ -40,7 +46,7 @@ import org.mozilla.fenix.components.metrics.MetricsUtils
  * @param bookmarksStorage [BookmarksStorage] used to check whether that page is already bookmarked.
  * @param addBookmark [BookmarksUseCase.AddBookmarksUseCase] for bookmarking the current page.
  * @param appStore [AppStore] for informing the rest of the application about a new bookmark.
- * @param scope [CoroutineScope] tied to the lifetime of the menu, on which to wait for a bookmark to be added.
+ * @param scope [CoroutineScope] tied to the lifetime of the menu, on which to observe the page and await storage work.
  * @param applicationScope [CoroutineScope] tied to the lifetime of the application, on which to query and add the
  *   bookmarks, since that cannot be interrupted.
  */
@@ -53,46 +59,68 @@ class BookmarkMenuItemProvider(
     private val scope: CoroutineScope,
     private val applicationScope: CoroutineScope,
 ) : MenuItemProvider {
-    // Without a page shown there is nothing to bookmark. Knowing whether the shown page already is bookmarked means
-    // reading from disk, which the menu should not wait for, so it starts out offered as not bookmarked.
-    private val mutableItems =
-        MutableStateFlow<List<MenuItem>>(
-            listOfNotNull(
-                if (target == MenuTarget.CustomizeMenu) {
-                    DEFAULT_MENU_ITEM
-                } else if (target == MenuTarget.Preview) {
-                    DEFAULT_MENU_ITEM.copy(onClickEvent = MenuAction.AddBookmark)
-                } else {
-                    DEFAULT_MENU_ITEM.copy(onClickEvent = MenuAction.AddBookmark).takeIf {
-                        target.browserSessionFrom(browserStore.state) != null
-                    }
-                }
-            )
-        )
+    private data class BookmarkPage(
+        val sessionId: String,
+        val url: String,
+        val privateMode: Boolean,
+    )
 
-    override val itemsFlow: StateFlow<List<MenuItem>> = mutableItems.asStateFlow()
+    private data class ResolvedBookmark(val page: BookmarkPage, val guid: String)
+
+    private val pages = browserStore.stateFlow.map(::bookmarkPage).distinctUntilChanged()
+    private val resolvedBookmark = MutableStateFlow<ResolvedBookmark?>(null)
+
+    // Offer bookmarking without waiting for disk, but only show an Edit action for the live page.
+    override val itemsFlow: StateFlow<List<MenuItem>> =
+        when (target) {
+            MenuTarget.CustomizeMenu -> MutableStateFlow<List<MenuItem>>(listOf(DEFAULT_MENU_ITEM)).asStateFlow()
+            MenuTarget.Preview ->
+                MutableStateFlow<List<MenuItem>>(
+                    listOf(DEFAULT_MENU_ITEM.copy(onClickEvent = MenuAction.AddBookmark))
+                ).asStateFlow()
+            MenuTarget.Home -> MutableStateFlow<List<MenuItem>>(emptyList()).asStateFlow()
+            MenuTarget.BrowserTab, is MenuTarget.CustomTab ->
+                combine(pages, resolvedBookmark, ::itemsForPage).stateIn(
+                    scope = scope,
+                    started = SharingStarted.Eagerly,
+                    initialValue = itemsForPage(bookmarkPage(browserStore.state), null),
+                )
+        }
 
     init {
-        if (target != MenuTarget.CustomizeMenu && target != MenuTarget.Preview) {
-            // BookmarksStorage#getBookmarksWithUrl will run until completion even if the coroutine is canceled, so it
-            // is deliberately run on a scope outliving this menu. As such it must not reference this provider, which
-            // would then be leaked together with the menu it holds onto while waiting for the bookmarks.
-            val url = target.browserSessionFrom(browserStore.state)?.getTabUrl()
-            val mutableItems = mutableItems
-            if (url != null) {
-                applicationScope.launch {
-                    val guidToEdit =
-                        bookmarksStorage
-                            .getBookmarksWithUrl(url)
-                            .getOrDefault(emptyList())
-                            .firstOrNull { it.url == url }
-                            ?.guid ?: return@launch
+        if (target == MenuTarget.BrowserTab || target is MenuTarget.CustomTab) {
+            scope.launch {
+                pages.collect { page ->
+                    resolvedBookmark.value = null
+                    if (page == null) return@collect
 
-                    mutableItems.value = listOf(editBookmarkItem(guidToEdit))
+                    // Keep non-interruptible storage work on the application scope, without retaining
+                    // this menu/provider. The menu-scoped serial collector lets StateFlow conflate redirects.
+                    val url = page.url
+                    val guid = applicationScope.async {
+                        bookmarksStorage.getBookmarksWithUrl(url).getOrDefault(emptyList())
+                            .firstOrNull { it.url == url }?.guid
+                    }.await()
+                    if (guid != null && bookmarkPage(browserStore.state) == page) {
+                        resolvedBookmark.value = ResolvedBookmark(page, guid)
+                    }
                 }
             }
         }
     }
+
+    private fun bookmarkPage(state: BrowserState): BookmarkPage? {
+        val tab = target.browserSessionFrom(state) ?: return null
+        val url = tab.getTabUrl() ?: return null
+        return BookmarkPage(tab.id, url, tab.content.private)
+    }
+
+    private fun itemsForPage(page: BookmarkPage?, resolved: ResolvedBookmark?): List<MenuItem> =
+        when {
+            page == null -> emptyList()
+            resolved?.page == page -> listOf(editBookmarkItem(resolved.guid))
+            else -> listOf(DEFAULT_MENU_ITEM.copy(onClickEvent = MenuAction.AddBookmark))
+        }
 
     override fun handles(event: MenuEvent) =
         target != MenuTarget.Preview && (event == MenuAction.AddBookmark || event is MenuAction.Navigate.EditBookmark)
@@ -102,6 +130,9 @@ class BookmarkMenuItemProvider(
             MenuAction.AddBookmark -> bookmarkCurrentPage(menu)
             is MenuAction.Navigate.EditBookmark -> {
                 val guidToEdit = event.guidToEdit ?: return
+                val resolved = resolvedBookmark.value ?: return
+                // The row/event can outlive a state update or redirect; never edit another page's bookmark.
+                if (resolved.guid != guidToEdit || resolved.page != bookmarkPage(browserStore.state)) return
                 menu.navigate(
                     NavGraphDirections.actionGlobalBookmarkEditFragment(
                         guidToEdit = guidToEdit,

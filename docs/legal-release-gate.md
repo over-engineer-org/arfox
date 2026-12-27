@@ -30,13 +30,29 @@ release destinations.
   files had the MPL notice in their opening eight lines at the review
   snapshot. This is a spot-of-header license/provenance check, not proof of
   the copyright origin or licensing of every line or embedded asset.
+- At `c2fd5ce1`, the exact comparison from the review baseline has 113
+  changed paths. Of its 103 Kotlin/XML/Python files, 101 have an MPL
+  notice in the initial eight lines. The two added files
+  `mobile/android/fenix/app/src/main/res/values/arfox_menu_strings.xml` and
+  `tools/ci/test_focused_jvm_gate.py` have no file-level license notice in
+  their full contents. Before source publication confirm provenance,
+  copyright authority and the applicable license for both. Supply the
+  appropriate notice; make any new license grant only with the rights
+  holder's authorization. This check
+  is not a determination of noncompliance, a grant of rights or a full
+  history/asset inventory.
 - Confirmed Apache-2.0 source in the inherited Gradle wrapper scripts and
   the two inherited Arc90 Reader View JavaScript assets. These notices are
   not changed by the fork. See [NOTICE](../NOTICE) for exact scope; the full
   [Apache license](../licenses/Apache-2.0.txt) is preserved unmodified from
   Ardia's own license file (Git blob
   `d645695673349e3947e8e5ae42332d0ac3164cd7`). Preserve any applicable
-  original NOTICE content as well as the license text.
+  original NOTICE content as well as the license text. The three inherited
+  Fenix, Android Components and Focus Gradle wrapper JARs share Git blob
+  `51cbd2a6f8121b2ce12daf979b128058fb9672ee`; their SHA-256 matches the
+  [official Gradle 9.9.4 wrapper checksum](https://services.gradle.org/distributions/gradle-9.9.4-wrapper.jar.sha256),
+  with embedded Apache license and SPDX manifest. Preserve that evidence
+  and inventory any other binaries in the published source snapshot.
 - Existing `ArdiaTheme.kt` (fork blob
   `afc16e855cc713dc7d9236132cb345965742ed7d`) credits Ardia tokens in code
   and contains the same distinct accent/primary action color pairs,
@@ -46,11 +62,15 @@ release destinations.
   similarity, not a determination that copyright subsists in each constant.
   Treat it conservatively as reference-derived. The local MPL header stays;
   the source NOTICE identifies the Apache-2.0 material, original copyright
-  and the adaptation. Before public release, confirm original derivation,
-  preserve applicable attribution and any required modified-file notice
-  directly in the affected source files, and review the ownership/license
-  of remaining custom files and assets. Source history was not exhaustively
-  reviewed.
+  and the adaptation. At `c2fd5ce1`, this exact file still has its MPL
+  header and design-token comment but no direct Apache attribution or
+  modified-file notice. Confirm actual derivation and rights; if adapted
+  from Apache-covered code, preserve applicable source attribution and
+  prominent modification notice under Apache section 4, alongside the
+  MPL header and existing supplemental NOTICE. If provenance cannot be
+  resolved, obtain permission or use independently documented material.
+  Do not grant new rights or assign copyright without authority. Review
+  the remaining custom files/assets and full history before publication.
 - Ardia's [upstream NOTICE](https://github.com/ardia-browser/ardia/blob/ec629e83de166299de29a0204e26eea0f2592e55/NOTICE)
   (blob `4fe746016a4d683262f2f476ae3a061b8701f55c`) and
   [README licensing section](https://github.com/ardia-browser/ardia/blob/ec629e83de166299de29a0204e26eea0f2592e55/README.md)
@@ -89,6 +109,15 @@ obligations of any non-MPL components actually shipped. Do not distribute
 credentials, signing keys, user data or proprietary material to make build
 instructions usable.
 
+The MPL obligations apply to external distribution, not just a public
+store release or a paid product; see [Mozilla's MPL FAQ, Q5–Q10](https://www.mozilla.org/en-US/MPL/2.0/FAQ/).
+A private development build for internal use is distinct from sending a
+debug APK to outside testers. Before any external copy is delivered,
+ensure the recipient can obtain exact covered source and applicable
+notices/rights. A public GitHub repository is one possible source-access
+method, not the only one. The current review authorizes no external APK
+sharing or new publication; maintain the private debug pilot.
+
 Before any source-only public repository launch, review the full repository
 history and all tracked files for rights, notices, secrets, unpublished
 private content, and unlicensed assets. Source availability itself does not
@@ -111,7 +140,14 @@ independent release variant:
   [additional license catalogue](https://github.com/mozilla-firefox/firefox/blob/1d566c853d13bc359b833886e31de753c657e107/toolkit/content/license.html)
   or that build's stable revision. Account for transitive/native components,
   fonts and test assets in any source archive, not just Gradle direct
-  dependencies. Resolve unknown copyright/license provenance.
+  dependencies. The existing Fenix `writeRuntimeDependencies<Variant>`
+  task emits resolved external module information in
+  `sbom/<variant>-runtime-dependencies.json` in the app's configured build directory.
+  It deliberately omits project-built artifact records and reports local
+  absolute paths. Use it as input, not a complete license inventory;
+  normalize private machine paths and reconcile project-built/native
+  code, fonts, extensions, embedded assets and actual APK bytes separately.
+  Resolve unknown copyright/license provenance.
 - Include actual relevant full license texts and required notices both in
   the distribution package and its user-accessible OSS license screen or
   other appropriate location. Verify the APK really contains them, not a
@@ -149,12 +185,24 @@ an official Mozilla/Firefox product, or as Ardia.
   About screen in English and all shipped locales, and reviewed translations;
   untranslated or still-misleading copy remains a public release hold.
   Remove or obtain permission for restricted marks in the actual distributed
-  product; this disclaimer alone is not a trademark license.
+  product; this disclaimer alone is not a trademark license. At `c2fd5ce1`
+  the icon picker still references `ic_firefox` and inherited featured
+  designs, and `QRCodeGenerator` uses `expressive_firefox`. Review the
+  actual reachable aliases, artwork, previews and creator terms; correct
+  or obtain permission for restricted marks, not just the launch icon.
 - The current debug package is `org.mozilla.fenix.debug`. Confirm the
   independent production application ID, publisher identity, brand clearance
   (ARFOX name/marks, relevant jurisdictions), signing and update track with
   the owner before release. Do not silently rename the existing testing app
-  or require uninstall as a cosmetic change.
+  or require uninstall as a cosmetic change. The inherited nightly, beta
+  and release variants use `org.mozilla.fenix`, `org.mozilla.firefox_beta`
+  and `org.mozilla.firefox` with Firefox labels, and beta/release declare
+  Mozilla's shared UID. The benchmark variant also uses `org.mozilla.fenix`
+  and debug signing. None is an independent production identity. Both
+  pinned and manual upstream stable workflow modes still assemble debug;
+  neither is a production signing/branding track. Verify the selected
+  merged manifest, aliases, deep links, authorities, package, signer and
+  updates before release.
 - Mozilla Accounts and Sync code is open source; that does not itself
   authorize production service access or promise interoperability. Review
   [Mozilla Accounts terms](https://www.mozilla.org/en-US/about/legal/terms/services/)
@@ -169,8 +217,13 @@ an official Mozilla/Firefox product, or as Ardia.
 - Audit collected/transmitted data on an authorized test profile, document
   the actual destinations, purpose, consent, retention, disclosures/deletion
   and security, review data-service agreements, and supply an accurate
-  independent privacy notice. Do not reuse Mozilla's notice as a statement
-  about ARFOX's own unverified data practices. Verify behavior before
+  independent privacy notice. The current About links to Mozilla's privacy,
+  support, release notes and rights pages; the onboarding handler can use
+  Mozilla's terms/privacy fallback and start telemetry. Label applicable
+  upstream references accurately and provide reviewed independent project
+  notices and consent based on actual chosen services/data flows. Do not
+  reuse Mozilla's notice as a statement about ARFOX's own unverified data
+  practices. Verify behavior before
   claiming no tracking or no data collection. Disabling or replacing live
   services, telemetry, or data flows requires a separate owner-approved
   change and its own testing.

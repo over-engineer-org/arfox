@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mozilla.components.browser.state.action.ContentAction
 import mozilla.components.browser.state.action.EngineAction
+import mozilla.components.browser.state.ext.getUrl
 import mozilla.components.browser.state.search.SearchEngine
 import mozilla.components.browser.state.selector.getNormalOrPrivateTabs
 import mozilla.components.browser.state.selector.selectedTab
@@ -125,7 +126,7 @@ import org.mozilla.fenix.components.appstate.AppAction.UrlCopiedToClipboard
 import org.mozilla.fenix.components.appstate.snackbar.SnackbarState
 import org.mozilla.fenix.components.menu.MenuAccessPoint
 import org.mozilla.fenix.components.menu.MenuCustomizationRepository
-import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
+import org.mozilla.fenix.components.menu.arfoxMenuHasNotificationToShow
 import org.mozilla.fenix.components.menu.customizedMenuInfoFlow
 import org.mozilla.fenix.components.menu.customizedSectionsInfoFlow
 import org.mozilla.fenix.components.menu.customizedSectionsInfoIfEnabled
@@ -460,13 +461,11 @@ class BrowserToolbarMiddleware(
                 }
             }
             is CopyToClipboardClicked -> {
+                val selectedTab = browserStore.state.selectedTab ?: return
+                val url = selectedTab.getUrl() ?: return
                 Events.copyUrlTapped.record(NoExtras())
 
-                val selectedTab = browserStore.state.selectedTab
-                val url = selectedTab?.readerState?.activeUrl ?: selectedTab?.content?.url
-                val isPrivate = selectedTab?.content?.private ?: true
-
-                if (isPrivate) {
+                if (selectedTab.content.private) {
                     clipboard.sensitiveText = url
                 } else {
                     clipboard.text = url
@@ -1042,10 +1041,11 @@ class BrowserToolbarMiddleware(
                     customizationFlow,
                     sectionsCustomizationFlow,
                 ) { notifications, customizationInfo, sectionsInfo ->
-                    BrowserMenuConfiguration.hasNotificationToShow(
+                    arfoxMenuHasNotificationToShow(
                         notifications,
                         customizationInfo,
                         sectionsInfo,
+                        browser = true,
                     )
                 }
                 .distinctUntilChanged()
@@ -1403,12 +1403,13 @@ class BrowserToolbarMiddleware(
                         menuCustomizationRepository.isMenuHighlightCustomizationRead(
                             settings.isMenuCustomizationScreenEnabled
                         ) &&
-                            BrowserMenuConfiguration.hasNotificationToShow(
+                            arfoxMenuHasNotificationToShow(
                                 appStore.state.supportedMenuNotifications,
                                 menuCustomizationRepository?.customizedMenuInfo?.value,
                                 menuCustomizationRepository.customizedSectionsInfoIfEnabled(
                                     settings.isMenuCustomizationScreenEnabled
                                 ),
+                                browser = true,
                             ),
                     onClick = MenuClicked(source),
                 )

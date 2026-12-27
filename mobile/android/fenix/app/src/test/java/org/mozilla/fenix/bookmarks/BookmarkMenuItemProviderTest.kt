@@ -11,10 +11,17 @@ import io.mockk.verify
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import mozilla.components.browser.state.action.ContentAction
+import mozilla.components.browser.state.action.TabListAction
 import mozilla.components.browser.state.state.BrowserState
 import mozilla.components.browser.state.state.createCustomTab
 import mozilla.components.browser.state.state.createTab
@@ -162,6 +169,7 @@ class BookmarkMenuItemProviderTest {
         runTest {
             val provider = provider(bookmarksStorage = storageWith(bookmark = bookmark))
 
+            runCurrent()
             provider.onEvent(MenuAction.Navigate.EditBookmark(guidToEdit = BOOKMARK_GUID), menu)
 
             assertEquals(
@@ -195,6 +203,153 @@ class BookmarkMenuItemProviderTest {
         }
     }
 
+    @Test
+    fun `GIVEN a delayed bookmark lookup WHEN the tab redirects THEN don't offer or edit the old bookmark`() = runTest {
+        val nextUrl = "https://example.invalid/redirected"
+        val store = browserStoreWithSelectedTab()
+        val oldResult = CompletableDeferred<Result<List<BookmarkNode>>>()
+        val storage: BookmarksStorage = mockk {
+            coEvery { getBookmarksWithUrl(TEST_URL) } coAnswers { oldResult.await() }
+            coEvery { getBookmarksWithUrl(nextUrl) } returns Result.success(emptyList())
+        }
+        val provider = provider(browserStore = store, bookmarksStorage = storage)
+        runCurrent()
+        coVerify(exactly = 1) { storage.getBookmarksWithUrl(TEST_URL) }
+
+        store.dispatch(ContentAction.UpdateUrlAction(TAB_ID, nextUrl))
+        oldResult.complete(Result.success(listOf(bookmark)))
+        runCurrent()
+
+        assertEquals(addBookmarkItem, provider.itemsFlow.value.single())
+        provider.onEvent(MenuAction.Navigate.EditBookmark(guidToEdit = BOOKMARK_GUID), menu)
+        assertFalse(menu.isUsed)
+        coVerify(exactly = 1) { storage.getBookmarksWithUrl(nextUrl) }
+    }
+
+    @Test
+    fun `GIVEN a previously shown edit action WHEN selected session changes THEN stale action cannot navigate`() = runTest {
+        val nextUrl = "https://example.invalid/private"
+        val nextId = "tab2"
+        val nextGuid = "next-bookmark"
+        val store = BrowserStore(
+            BrowserState(
+                tabs = listOf(
+                    createTab(url = TEST_URL, title = TEST_TITLE, id = TAB_ID),
+                    createTab(url = nextUrl, id = nextId, private = true),
+                ),
+                selectedTabId = TAB_ID,
+            )
+        )
+        val storage: BookmarksStorage = mockk {
+            coEvery { getBookmarksWithUrl(TEST_URL) } returns Result.success(listOf(bookmark))
+            coEvery { getBookmarksWithUrl(nextUrl) } returns Result.success(
+                listOf(bookmark.copy(url = nextUrl, guid = nextGuid))
+            )
+        }
+        val provider = provider(browserStore = store, bookmarksStorage = storage)
+        runCurrent()
+        assertEquals(editBookmarkItem, provider.itemsFlow.value.single())
+
+        store.dispatch(TabListAction.SelectTabAction(nextId))
+        assertEquals(nextId, store.state.selectedTabId)
+        provider.onEvent(MenuAction.Navigate.EditBookmark(guidToEdit = BOOKMARK_GUID), menu)
+        assertFalse(menu.isUsed)
+        runCurrent()
+        assertEquals(
+            editBookmarkItem.copy(onClickEvent = MenuAction.Navigate.EditBookmark(guidToEdit = nextGuid)),
+            provider.itemsFlow.value.single(),
+        )
+        provider.onEvent(MenuAction.Navigate.EditBookmark(guidToEdit = nextGuid), menu)
+        assertEquals(
+            NavGraphDirections.actionGlobalBookmarkEditFragment(
+                guidToEdit = nextGuid,
+                requiresSnackbarPaddingForToolbar = true,
+            ),
+            menu.directions,
+        )
+    }
+
+    @Test
+    fun `GIVEN a delayed lookup WHEN the last tab closes THEN no item or stale edit is offered`() = runTest {
+        val store = browserStoreWithSelectedTab()
+        val result = CompletableDeferred<Result<List<BookmarkNode>>>()
+        val storage: BookmarksStorage = mockk {
+            coEvery { getBookmarksWithUrl(TEST_URL) } coAnswers { result.await() }
+        }
+        val provider = provider(browserStore = store, bookmarksStorage = storage)
+        runCurrent()
+        store.dispatch(TabListAction.RemoveTabAction(TAB_ID))
+        assertTrue(store.state.tabs.isEmpty())
+        result.complete(Result.success(listOf(bookmark)))
+        runCurrent()
+        assertTrue(provider.itemsFlow.value.isEmpty())
+        provider.onEvent(MenuAction.Navigate.EditBookmark(guidToEdit = BOOKMARK_GUID), menu)
+        assertFalse(menu.isUsed)
+    }
+
+    @Test
+    fun `GIVEN a custom tab redirects WHEN its original bookmark lookup finishes THEN preserve the custom tab target`() =
+        runTest {
+            val customId = "custom-bookmark-tab"
+            val nextUrl = "https://example.invalid/custom-redirect"
+            val customTab = createCustomTab(url = TEST_URL, title = TEST_TITLE, id = customId)
+            val store = BrowserStore(BrowserState(customTabs = listOf(customTab)))
+            val result = CompletableDeferred<Result<List<BookmarkNode>>>()
+            val storage: BookmarksStorage = mockk {
+                coEvery { getBookmarksWithUrl(TEST_URL) } coAnswers { result.await() }
+                coEvery { getBookmarksWithUrl(nextUrl) } returns Result.success(emptyList())
+            }
+            val provider = provider(
+                browserStore = store,
+                bookmarksStorage = storage,
+                target = MenuTarget.CustomTab(customId),
+            )
+            runCurrent()
+            store.dispatch(ContentAction.UpdateUrlAction(customId, nextUrl))
+            result.complete(Result.success(listOf(bookmark)))
+            runCurrent()
+
+            assertEquals(addBookmarkItem, provider.itemsFlow.value.single())
+            provider.onEvent(MenuAction.Navigate.EditBookmark(guidToEdit = BOOKMARK_GUID), menu)
+            assertFalse(menu.isUsed)
+            coVerify(exactly = 1) { storage.getBookmarksWithUrl(nextUrl) }
+        }
+
+    @Test
+    fun `GIVEN the menu closes WHEN an app-scope bookmark lookup finishes THEN don't publish a late Edit action`() =
+        runTest {
+            val result = CompletableDeferred<Result<List<BookmarkNode>>>()
+            var queryCompleted = false
+            val storage: BookmarksStorage = mockk {
+                coEvery { getBookmarksWithUrl(TEST_URL) } coAnswers {
+                    result.await().also { queryCompleted = true }
+                }
+            }
+            val menuScope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+            try {
+                val provider = BookmarkMenuItemProvider(
+                    browserStore = browserStoreWithSelectedTab(),
+                    target = MenuTarget.BrowserTab,
+                    bookmarksStorage = storage,
+                    addBookmark = addBookmark,
+                    appStore = appStore,
+                    scope = menuScope,
+                    applicationScope = this,
+                )
+                runCurrent()
+                coVerify(exactly = 1) { storage.getBookmarksWithUrl(TEST_URL) }
+                menuScope.cancel()
+                result.complete(Result.success(listOf(bookmark)))
+                runCurrent()
+
+                assertTrue(queryCompleted)
+                assertEquals(addBookmarkItem, provider.itemsFlow.value.single())
+            } finally {
+                menuScope.cancel()
+                result.complete(Result.success(emptyList()))
+            }
+        }
+
     private fun TestScope.provider(
         browserStore: BrowserStore = browserStoreWithSelectedTab(),
         bookmarksStorage: BookmarksStorage,
@@ -206,8 +361,8 @@ class BookmarkMenuItemProviderTest {
             bookmarksStorage = bookmarksStorage,
             addBookmark = addBookmark,
             appStore = appStore,
-            // The bookmarks are read and added on this scope, which runTest runs and then cancels.
-            scope = this,
+            // The page observer is menu-lifetime; storage reads/adds may finish on the longer application scope.
+            scope = backgroundScope,
             applicationScope = this,
         )
 

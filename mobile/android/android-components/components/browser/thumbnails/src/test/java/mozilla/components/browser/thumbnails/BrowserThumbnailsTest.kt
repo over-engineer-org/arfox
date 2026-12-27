@@ -36,6 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.never
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
@@ -78,13 +79,50 @@ class BrowserThumbnailsTest {
 
     @Test
     fun `do not capture thumbnail when feature is stopped and a site finishes loading`() {
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, true))
         thumbnails.start()
         testDispatcher.scheduler.advanceUntilIdle()
         thumbnails.stop()
 
-        store.dispatch(ContentAction.UpdateThumbnailAction(tabId, mock()))
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, false))
+        store.dispatch(ContentAction.UpdateFirstContentfulPaintStateAction(tabId, true))
+        testDispatcher.scheduler.advanceUntilIdle()
 
         verifyNoMoreInteractions(engineView)
+    }
+
+    @Test
+    fun `repeated start replaces the previous observer and stop fully prevents automatic captures`() {
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, true))
+        thumbnails.start()
+        testDispatcher.scheduler.advanceUntilIdle()
+        thumbnails.start()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, false))
+        store.dispatch(ContentAction.UpdateFirstContentfulPaintStateAction(tabId, true))
+        testDispatcher.scheduler.advanceUntilIdle()
+        verify(engineView, times(1)).captureThumbnailForSession(any(), any())
+
+        thumbnails.stop()
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, true))
+        store.dispatch(ContentAction.UpdateFirstContentfulPaintStateAction(tabId, false))
+        testDispatcher.scheduler.advanceUntilIdle()
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, false))
+        store.dispatch(ContentAction.UpdateFirstContentfulPaintStateAction(tabId, true))
+        testDispatcher.scheduler.advanceUntilIdle()
+        verify(engineView, times(1)).captureThumbnailForSession(any(), any())
+
+        // A normal restart must resume observation without bringing back the old collector.
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, true))
+        store.dispatch(ContentAction.UpdateFirstContentfulPaintStateAction(tabId, false))
+        thumbnails.start()
+        testDispatcher.scheduler.advanceUntilIdle()
+        store.dispatch(ContentAction.UpdateLoadingStateAction(tabId, false))
+        store.dispatch(ContentAction.UpdateFirstContentfulPaintStateAction(tabId, true))
+        testDispatcher.scheduler.advanceUntilIdle()
+        verify(engineView, times(2)).captureThumbnailForSession(any(), any())
+        thumbnails.stop()
     }
 
     @Suppress("UNCHECKED_CAST")

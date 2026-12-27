@@ -151,6 +151,22 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
+      # Reclaim JVM state from assembly before the expensive Fenix unit-test worker starts.
+      # This is best-effort maintenance, never a substitute for the hard regression gate.
+      - name: Stop idle Gradle daemons before tests
+        timeout-minutes: 1
+        if: env.ARFOX_STABLE_RUN != 'true'
+        working-directory: mozilla-central
+        run: |
+          python3 -u "$GITHUB_WORKSPACE/fork/tools/ci/runner_resources.py" --once before-stop || true
+          if timeout --signal=TERM --kill-after=5s 40s ./mach gradle --stop; then
+            echo "Gradle daemon stop completed."
+          else
+            status=$?
+            echo "::warning::Gradle daemon stop exited $status; mandatory tests still run."
+          fi
+          python3 -u "$GITHUB_WORKSPACE/fork/tools/ci/runner_resources.py" --once after-stop || true
+
       - name: Run focused Arfox JVM regression tests
         timeout-minutes: 30
         working-directory: mozilla-central
@@ -158,6 +174,33 @@ jobs:
           MOZ_GRADLE_MAX_HEAP: 3g
           GRADLE_FLAGS: -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=2
         run: |
+          # The pinned mach wrapper's MOZ_GRADLE_MAX_HEAP option overrides a full
+          # org.gradle.jvmargs argument. Keep the same 3g maximum and other pinned
+          # upstream settings, but start the fresh test daemon at 512m instead of 2g.
+          # Stable dispatch retains its dynamic upstream JVM settings.
+          if [ "${ARFOX_STABLE_RUN:-false}" != "true" ]; then
+            # A configured GRADLE_FLAGS substitution takes precedence over this
+            # step's environment in mach. Fall back to the existing 3g guard if set.
+            if python3 -c 'import json, sys; raise SystemExit(bool(json.load(open(sys.argv[1]))["substs"].get("GRADLE_FLAGS", "")))' "$RUNNER_TEMP/arfox-mach-environment.json"; then
+              export MOZ_GRADLE_MAX_HEAP=""
+              export GRADLE_FLAGS="$GRADLE_FLAGS '-Dorg.gradle.jvmargs=-Xmx3g -Xms512m -XX:MaxMetaspaceSize=6g -XX:+HeapDumpOnOutOfMemoryError -XX:+UseParallelGC -XX:ReservedCodeCacheSize=512m'"
+            else
+              echo "::warning::Configured Gradle flags unavailable or nonempty; retaining existing 3g heap guard."
+            fi
+          fi
+          # Numeric-only, best-effort sampling in the live log; no JVM arguments,
+          # environment variables, URLs or user data. The sampler exits with this shell.
+          python3 -u "$GITHUB_WORKSPACE/fork/tools/ci/runner_resources.py" --parent-pid "$$" &
+          sampler_pid=$!
+          stop_sampler() {
+            if jobs -pr | grep -Fxq "$sampler_pid"; then
+              kill "$sampler_pid" 2>/dev/null || true
+            fi
+            wait "$sampler_pid" 2>/dev/null || true
+          }
+          trap stop_sampler EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
           test_status=0
           run_focused_jvm() {
             local result
@@ -169,7 +212,7 @@ jobs:
               test_status=1
             fi
           }
-          run_focused_jvm ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest' --tests '*ArfoxToolbarPositionTest' --tests '*ArfoxMenuContextTest' --tests '*ArfoxMenuLayoutTest' --tests '*FenixMenuItemTest' --tests '*MenuItemProvidersFactoryTest' --tests '*SettingsMenuItemProviderTest' --tests '*ArfoxTabManagerSafeFrameTest' --tests '*TabManagerFloatingToolbarTest' --tests '*TabManagementFragmentTest' --tests '*TabLayoutTest' --tests '*ArfoxQuickPageItemProviderTest' --tests '*ArfoxPageAvailabilityProviderTest' --tests '*ArfoxPrivateTabSearchImeTest' --tests '*TabSearchReducerTest' --tests '*TabSearchMiddlewareTest' --tests '*TabSearchNavigationMiddlewareTest' --tests '*TabsTrayStoreReducerTest' --tests '*TabsTrayTelemetryMiddlewareTest' --tests '*TabSearchStateTest' --tests 'org.mozilla.fenix.components.toolbar.BrowserToolbarMiddlewareTest' --tests '*ShareSheetLauncherTest' --tests 'org.mozilla.fenix.components.menu.middleware.MenuMiddlewareTest' --tests 'org.mozilla.fenix.browser.menu.MoreMenuItemsProviderTest'
+          run_focused_jvm ./mach gradle fenix:testDebugUnitTest --tests '*ArfoxDeckFrameTest' --tests '*ArfoxThumbnailSizingTest' --tests '*ArfoxThemeContrastTest' --tests '*ArfoxBottomDockModeTest' --tests '*ArfoxToolbarPositionTest' --tests '*ArfoxMenuContextTest' --tests '*ArfoxMenuLayoutTest' --tests '*FenixMenuItemTest' --tests '*MenuItemProvidersFactoryTest' --tests '*SettingsMenuItemProviderTest' --tests '*ArfoxTabManagerSafeFrameTest' --tests '*TabManagerFloatingToolbarTest' --tests '*TabManagementFragmentTest' --tests '*TabLayoutTest' --tests '*ArfoxQuickPageItemProviderTest' --tests '*ArfoxPageAvailabilityProviderTest' --tests '*ArfoxPrivateTabSearchImeTest' --tests '*TabSearchReducerTest' --tests '*TabSearchMiddlewareTest' --tests '*TabSearchNavigationMiddlewareTest' --tests '*TabsTrayStoreReducerTest' --tests '*TabsTrayTelemetryMiddlewareTest' --tests '*TabSearchStateTest' --tests 'org.mozilla.fenix.components.toolbar.BrowserToolbarMiddlewareTest' --tests '*ShareSheetLauncherTest' --tests 'org.mozilla.fenix.components.menu.middleware.MenuMiddlewareTest' --tests 'org.mozilla.fenix.browser.menu.MoreMenuItemsProviderTest' --tests 'org.mozilla.fenix.splashscreen.SplashScreenManagerTest' --tests 'org.mozilla.fenix.tabstray.ui.tabitems.ArfoxTabGroupMenuButtonTest' --tests 'org.mozilla.fenix.components.LogMiddlewareTest' --tests 'org.mozilla.fenix.home.toolbar.BrowserToolbarMiddlewareTest' --tests 'org.mozilla.fenix.bookmarks.BookmarkMenuItemProviderTest'
           run_focused_jvm ./mach gradle :components:browser-thumbnails:testDebugUnitTest --tests '*OwnedThumbnailRequestTest' --tests '*BrowserThumbnailsTest' --tests '*ThumbnailStorageMutationOrderTest'
           run_focused_jvm ./mach gradle :components:compose-browser-toolbar:testDebugUnitTest --tests '*ArfoxBottomDock*Test' --tests '*ArfoxActiveBrowsingTrayCompositionTest' --tests '*ArfoxBrowsingTrayGeometryTest' --tests '*ArfoxOriginAccessibilityTest' --tests '*ArfoxOriginTextTest'
           run_focused_jvm ./mach gradle :components:compose-menu:testDebugUnitTest --tests '*MenuTest' --tests '*ArfoxMenuStatusColorTest' --tests '*ArfoxMenuStatusCompositionTest'
