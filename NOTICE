@@ -1,0 +1,87 @@
+# ARFOX source attribution (reviewed subset)
+
+ARFOX is an independent browser project based on Firefox for Android source
+(Fenix, Android Components, GeckoView). It is not an official product of,
+affiliated with, sponsored by, or endorsed by Mozilla or Ardia. References to
+those projects identify software origins or design references, not trademark
+permissions.
+
+This is a supplemental source attribution, not a complete third-party inventory
+or a relicensing notice. The full Mozilla Public License, version 2.0, is in
+[`LICENSE`](LICENSE), copied without modification from the imported
+[`mobile/android/LICENSE`](mobile/android/LICENSE). Original copyright, SPDX
+identifiers, license notices, and separate component terms remain in force.
+Retain applicable notices and licenses from the exact upstream source revision
+and the software actually distributed.
+
+## Mozilla upstream
+
+The checked-in Android snapshot comes from the
+[Mozilla Firefox source at 1d566c853d13bc359b833886e31de753c657e107](https://github.com/mozilla-firefox/firefox/tree/1d566c853d13bc359b833886e31de753c657e107/mobile/android),
+as pinned by the build workflow. Preserve the Mozilla source file notices and
+the applicable source license catalogue in
+[`toolkit/content/license.html`](https://github.com/mozilla-firefox/firefox/blob/1d566c853d13bc359b833886e31de753c657e107/toolkit/content/license.html).
+The licence catalogue covers many components under their respective terms;
+this project's root MPL text does not replace those terms.
+
+## Confirmed Apache License 2.0 source material
+
+A complete, unmodified copy of the Apache License, Version 2.0, is provided in
+[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt).
+
+**Ardia**
+
+Ardia
+Copyright 2026 Mantra Patel
+
+Source reference:
+[Ardia `Tokens.kt` at ec629e83de166299de29a0204e26eea0f2592e55](https://github.com/ardia-browser/ardia/blob/ec629e83de166299de29a0204e26eea0f2592e55/packages/phone/android/ardia-design/src/main/java/com/ardia/design/Tokens.kt);
+applicable upstream [NOTICE](https://github.com/ardia-browser/ardia/blob/ec629e83de166299de29a0204e26eea0f2592e55/NOTICE)
+and [Apache license](https://github.com/ardia-browser/ardia/blob/ec629e83de166299de29a0204e26eea0f2592e55/LICENSE.Apache-2.0).
+The token file and notices are identical in the earlier reviewed reference
+810118798c4bc8411586fb724e2799843030d8e2.
+
+The local
+`mobile/android/android-components/components/compose/base/src/main/java/mozilla/components/compose/base/theme/ArdiaTheme.kt`
+contains a Fenix Material/Acorn adaptation of the reference palette and
+corner-radius token group. The named group, values, and concentric-radius
+helper match the referenced implementation in material respects. This notice
+conservatively credits that adaptation rather than claiming that all theme
+tokens are independently originated. Applicable Apache-2.0 attribution remains
+with the adapted material; retain the local file's existing MPL-2.0 header.
+The exact historical copying path is not conclusively established.
+
+Ardia's own upstream source files use Apache-2.0. Its separately distributed
+app/engine is GPL-3.0 according to its notice. This attribution does not import
+its Chromium/Helium engine, extensions, graphics, branding or third-party
+shader licenses into ARFOX, and does not confer permission to use those assets.
+
+**Readability (Arc90)**
+
+Copyright (c) 2010 Arc90 Inc
+
+The imported Mozilla Android Components Reader View assets
+`mobile/android/android-components/components/feature/readerview/src/main/assets/extensions/readerview/readability/readability-0.4.2.js`
+and
+`mobile/android/android-components/components/feature/readerview/src/main/assets/extensions/readerview/readability/readability-readerable-0.4.2.js`
+carry Apache-2.0 notices identifying Arc90's earlier readability.js.
+Preserve those source notices. The adjacent JSDOMParser file has its own MPL-2.0
+header; do not assign it Apache-2.0 on the basis of its directory.
+
+**Gradle**
+
+Copyright 2015 the original author or authors (as stated in the wrapper
+scripts). The imported POSIX and Windows Gradle wrapper scripts under
+`mobile/android/fenix/`, `mobile/android/focus-android/`, and
+`mobile/android/android-components/` carry Apache-2.0 notices. Preserve those
+notices; separately inventory any distributed wrapper binaries.
+
+## Other components
+
+Do not infer that unrelated Ardia third-party software has been imported.
+Its upstream MIT-licensed liquid-dom/liquid-glass components, for example,
+are not established ARFOX imports by this audit. No MIT shader copyright is
+assigned without evidence of actual use. The exact shipped ARFOX dependency
+and native-binary inventory may contain MIT and other licenses; identify the
+actual components, versions, copyright holders, original notices and texts
+before publication. Follow [the legal release gate](docs/legal-release-gate.md).

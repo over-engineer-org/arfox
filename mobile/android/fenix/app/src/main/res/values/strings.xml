@@ -59,7 +59,7 @@
     <string name="home_bookmarks_menu_item_remove">Remove</string>
 
     <!-- About content. %1$s is the name of the app (for example "Firefox"). -->
-    <string name="about_content" tools:ignore="BrandUsage">%1$s is produced by Mozilla.</string>
+    <string name="about_content" tools:ignore="BrandUsage">%1$s is an independent browser based on Firefox for Android. It is not an official Mozilla or Ardia product.</string>
 
     <!-- Private Browsing -->
     <!-- Text to be announced by the accessibility service to inform the user that the private browsing mode is currently active. -->
@@ -4245,7 +4245,7 @@
     <!-- Content description for the gallery picker button in the Lens camera screen -->
     <string name="content_description_gallery">Choose from gallery to send to Google Lens</string>
     <!-- Content description for the shutter button in the Lens camera screen -->
-    <string name="content_description_take_photo">Take photo and send to Google Lens</string>`
+    <string name="content_description_take_photo">Take photo and send to Google Lens</string>
     <!-- Image context menu entry that sends the long-pressed image to Google Lens -->
     <string name="context_menu_open_image_with_google_lens">Search with Google Lens</string>
     <!-- Toast shown when the user denies the camera permission requested by the Lens camera screen -->

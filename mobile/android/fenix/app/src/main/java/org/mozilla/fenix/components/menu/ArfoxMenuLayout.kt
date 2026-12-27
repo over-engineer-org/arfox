@@ -1,0 +1,87 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+package org.mozilla.fenix.components.menu
+
+import java.net.URI
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem
+import org.mozilla.fenix.components.menu.configuration.MenuPresentationMode
+import org.mozilla.fenix.components.menu.configuration.MenuSectionConfiguration
+
+internal const val ARFOX_MENU_NAV = "arfox_header_navigation"
+internal const val ARFOX_MENU_ACTIONS = "arfox_primary_page_actions"
+internal const val ARFOX_MENU_FIND = "arfox_find"
+internal const val ARFOX_MENU_EXTENSIONS = "arfox_extensions"
+
+/**
+ * Main ARFOX menu geometry, composed from the same native providers. The source
+ * customization remains intact; only its presentation at the actual access point is reorganized.
+ */
+internal fun arfoxMenuLayout(
+    original: List<MenuSectionConfiguration>,
+    browser: Boolean,
+): List<MenuSectionConfiguration> {
+    val tiles = listOf(FenixMenuItem.ArfoxReaderView, FenixMenuItem.ArfoxCopyLink, FenixMenuItem.Share)
+    val nav = listOf(FenixMenuItem.Back, FenixMenuItem.Forward, FenixMenuItem.Bookmark, FenixMenuItem.Refresh)
+    val relocated = (tiles + FenixMenuItem.FindInPage + nav + FenixMenuItem.Extensions).toSet()
+
+    fun retain(item: FenixMenuItem): FenixMenuItem? = when {
+        item in relocated -> null
+        item is FenixMenuItem.More -> item.copy(subMenuItems = item.subMenuItems.mapNotNull(::retain))
+            .takeIf { it.subMenuItems.isNotEmpty() }
+        else -> item
+    }
+
+    // Keep native feature controls and user ordering below the fixed three actions.
+    // Promotional content may stay accessible farther down rather than occupying the action header.
+    val cleaned = original.mapNotNull { section ->
+        val items = section.items.mapNotNull(::retain)
+        if (items.isEmpty()) null else section.copy(items = items, isSticky = false, isFirstScrollingSection = false)
+    }
+    val (promos, lower) = cleaned.partition {
+        it.items.all { item -> item == FenixMenuItem.DefaultBrowserBanner || item == FenixMenuItem.CustomizeMenuBanner }
+    }
+    val extensions = MenuSectionConfiguration(
+        id = ARFOX_MENU_EXTENSIONS,
+        presentationMode = MenuPresentationMode.Row,
+        items = listOf(FenixMenuItem.Extensions),
+    )
+    val primary = MenuSectionConfiguration(
+        id = ARFOX_MENU_ACTIONS,
+        presentationMode = MenuPresentationMode.Grid,
+        items = tiles,
+    )
+    val find = MenuSectionConfiguration(
+        id = ARFOX_MENU_FIND,
+        presentationMode = MenuPresentationMode.Row,
+        items = listOf(FenixMenuItem.FindInPage),
+    )
+    val top = if (browser) listOf(
+        MenuSectionConfiguration(
+            id = ARFOX_MENU_NAV,
+            presentationMode = MenuPresentationMode.Grid,
+            items = nav,
+            isSticky = true,
+            showTitles = false,
+        )
+    ) else emptyList()
+
+    return top + primary + find + lower + extensions + promos
+}
+
+/** Page controls are visible, but never operable against a home screen or absent tab. */
+internal fun arfoxPageUrl(url: String?): String? =
+    url?.takeIf { candidate ->
+        runCatching {
+            val parsed = URI(candidate)
+            parsed.rawAuthority != null && (parsed.scheme.equals("http", ignoreCase = true) ||
+                parsed.scheme.equals("https", ignoreCase = true))
+        }.getOrDefault(false)
+    }
+
+internal fun arfoxReaderEnabled(pageUrl: String?, readable: Boolean, active: Boolean): Boolean =
+    active || (arfoxPageUrl(pageUrl) != null && readable)
+
+internal fun arfoxPageActionAvailable(url: String?): Boolean =
+    !url.isNullOrBlank() && !url.startsWith("about:", ignoreCase = true)

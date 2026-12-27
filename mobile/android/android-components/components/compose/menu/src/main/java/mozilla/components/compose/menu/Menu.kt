@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +47,8 @@ import mozilla.components.compose.menu.store.MenuStore
 import mozilla.components.compose.menu.ui.ListMenuItemsGroup
 import mozilla.components.compose.menu.ui.LocalMenuViewport
 import mozilla.components.compose.menu.ui.LocalLayeredMenuChrome
+import mozilla.components.compose.menu.ui.LocalFloatingMenuChrome
+import mozilla.components.compose.menu.ui.LocalArfoxPrimaryActions
 import mozilla.components.compose.menu.ui.MenuAttribution
 import mozilla.components.compose.menu.ui.MenuGridContainer
 import mozilla.components.compose.menu.ui.MenuItemIconRes
@@ -61,6 +64,9 @@ import mozilla.components.ui.icons.R as iconsR
  * @param onHeaderDarkBackgroundChanged Optional callback invoked when the sticky header's dark background state
  *   changes.
  * @param layeredChrome Opt in to wider, separated tonal cards for the browser menu.
+ * @param floatingChrome Draw native groups above a single glass-inspired host sheet instead of opaque cards.
+ * @param stickyContextLabel Optional current-site host displayed as context in the native sticky control group.
+ * @param primaryActionsGroupId Optional group receiving compact, filled primary action tiles.
  */
 @Suppress("CognitiveComplexMethod")
 @Composable
@@ -69,18 +75,31 @@ fun Menu(
     modifier: Modifier = Modifier,
     onHeaderDarkBackgroundChanged: ((Boolean) -> Unit)? = null,
     layeredChrome: Boolean = false,
+    floatingChrome: Boolean = false,
+    stickyContextLabel: String? = null,
+    primaryActionsGroupId: String? = null,
 ) {
-    CompositionLocalProvider(LocalLayeredMenuChrome provides layeredChrome) {
+    CompositionLocalProvider(
+        LocalLayeredMenuChrome provides layeredChrome,
+        LocalFloatingMenuChrome provides floatingChrome,
+    ) {
+        val menuSurfaceColor = when {
+            floatingChrome -> Color.Transparent
+            layeredChrome -> MaterialTheme.colorScheme.surfaceContainerLow
+            else -> ardiaPanelColor()
+        }
         Surface(
             modifier = if (layeredChrome) {
-                modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                modifier.widthIn(max = 640.dp).fillMaxWidth()
+                    .padding(start = if (floatingChrome) 8.dp else 12.dp, end = if (floatingChrome) 8.dp else 12.dp, bottom = 8.dp)
             } else {
                 // The conventional native menu owns its own group insets.
                 modifier
             },
             shape = RoundedCornerShape(if (layeredChrome) 20.dp else ArdiaTokens.Corners.panel),
-            color = if (layeredChrome) MaterialTheme.colorScheme.surfaceContainerLow else ardiaPanelColor(),
-            border = if (layeredChrome) null else BorderStroke(1.dp, ardiaPanelBorderColor()),
+            color = menuSurfaceColor,
+            contentColor = if (floatingChrome) MaterialTheme.colorScheme.onSurface else contentColorFor(menuSurfaceColor),
+            border = if (layeredChrome || floatingChrome) null else BorderStroke(1.dp, ardiaPanelBorderColor()),
         ) {
             val onInteraction: (MenuEvent) -> Unit = remember(store) { { store.dispatch(it) } }
             val menuState by store.observeAsComposableState { it }
@@ -102,7 +121,9 @@ fun Menu(
             }
 
             val stickyBackgroundColor =
-                if (layeredChrome) {
+                if (floatingChrome) {
+                    Color.Transparent
+                } else if (layeredChrome) {
                     MaterialTheme.colorScheme.surfaceContainerLow
                 } else if (isScrollable) {
                     MaterialTheme.colorScheme.surfaceContainerHigh
@@ -121,12 +142,14 @@ fun Menu(
                         showDivider = listState.canScrollBackward,
                         onInteraction = onInteraction,
                         backgroundColor = stickyBackgroundColor,
+                        contextLabel = stickyContextLabel,
                     )
                 }
 
                 MenuContent(
                     listState = listState,
                     scrollableGroups = scrollableGroups,
+                    primaryActionsGroupId = primaryActionsGroupId,
                     onInteraction = onInteraction,
                     topPadding =
                         when {
@@ -146,6 +169,7 @@ fun Menu(
                         showDivider = listState.canScrollForward,
                         onInteraction = onInteraction,
                         backgroundColor = stickyBackgroundColor,
+                        contextLabel = stickyContextLabel,
                     )
                 }
 
@@ -165,6 +189,7 @@ private fun MenuItemsGroup.isTitledGrid() = this is MenuItemsGroup.Grid && showT
 private fun MenuContent(
     listState: LazyListState,
     scrollableGroups: List<MenuItemsGroup>,
+    primaryActionsGroupId: String?,
     onInteraction: (MenuEvent) -> Unit,
     topPadding: Dp,
     bottomPadding: Dp,
@@ -184,11 +209,15 @@ private fun MenuContent(
         ) {
             scrollableGroups.forEach { group ->
                 item(key = group.id) {
-                    MenuGroupContent(
-                        group,
-                        onInteraction,
-                        Modifier.padding(horizontal = AcornTheme.layout.space.static100),
-                    )
+                    CompositionLocalProvider(
+                        LocalArfoxPrimaryActions provides (primaryActionsGroupId != null && group.id == primaryActionsGroupId)
+                    ) {
+                        MenuGroupContent(
+                            group,
+                            onInteraction,
+                            Modifier.padding(horizontal = AcornTheme.layout.space.static100),
+                        )
+                    }
                 }
             }
         }
@@ -202,6 +231,7 @@ private fun MenuGroupContent(
     modifier: Modifier = Modifier,
     isSticky: Boolean = false,
     backgroundColor: Color = Color.Transparent,
+    contextLabel: String? = null,
 ) {
     when (group) {
         is MenuItemsGroup.Grid -> {
@@ -212,6 +242,7 @@ private fun MenuGroupContent(
                 isSticky = isSticky,
                 showTitles = group.showTitles,
                 backgroundColor = backgroundColor,
+                contextLabel = contextLabel,
             )
         }
 
@@ -233,6 +264,7 @@ private fun MenuHeader(
     showDivider: Boolean,
     onInteraction: (MenuEvent) -> Unit,
     backgroundColor: Color,
+    contextLabel: String?,
 ) {
     val isTitled = headerGroup.isTitledGrid()
     Column(
@@ -246,6 +278,7 @@ private fun MenuHeader(
             modifier = if (isTitled) Modifier else Modifier.padding(bottom = AcornTheme.layout.space.static100),
             isSticky = true,
             backgroundColor = backgroundColor,
+            contextLabel = contextLabel,
         )
 
         if (showDivider) {
@@ -260,6 +293,7 @@ private fun MenuFooter(
     showDivider: Boolean,
     onInteraction: (MenuEvent) -> Unit,
     backgroundColor: Color,
+    contextLabel: String?,
 ) {
     val isTitled = footerGroup.isTitledGrid()
     val bottomPadding = if (isTitled) 0.dp else AcornTheme.layout.space.static150
@@ -274,6 +308,7 @@ private fun MenuFooter(
             modifier = if (isTitled) Modifier else Modifier.padding(top = AcornTheme.layout.space.static100),
             isSticky = true,
             backgroundColor = backgroundColor,
+            contextLabel = contextLabel,
         )
     }
 }

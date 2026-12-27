@@ -25,6 +25,12 @@ sealed class FenixMenuItem(val id: String, val isTopLevelOnly: Boolean = false) 
     /** A banner promoting the menu customization feature. */
     data object CustomizeMenuBanner : FenixMenuItem("customize_menu_banner")
 
+    /** Fixed entry toggling native Reader View on eligible pages. */
+    data object ArfoxReaderView : FenixMenuItem("arfox_reader_view")
+
+    /** Fixed entry copying the current page link to the Android clipboard. */
+    data object ArfoxCopyLink : FenixMenuItem("arfox_copy_link")
+
     /** A menu item allowing to customize the reader view. */
     data object CustomizeReaderView : FenixMenuItem("customize_reader_view")
 

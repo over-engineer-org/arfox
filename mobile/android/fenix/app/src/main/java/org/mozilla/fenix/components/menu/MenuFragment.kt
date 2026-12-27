@@ -4,8 +4,10 @@
 
 package org.mozilla.fenix.components.menu
 
+import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
@@ -14,6 +16,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams.FLAG_SECURE
 import android.view.animation.OvershootInterpolator
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,9 +58,11 @@ import com.google.android.material.R as materialR
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import java.net.URI
 import kotlin.getValue
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.base.theme.ArdiaTokens
 import mozilla.components.compose.menu.Menu
@@ -66,6 +72,7 @@ import mozilla.components.compose.menu.store.MenuState
 import mozilla.components.compose.menu.store.MenuStore
 import mozilla.components.compose.menu.ui.MenuItemIconRes
 import mozilla.components.feature.automotive.isAndroidAutomotiveAvailable
+import mozilla.components.lib.state.ext.observeAsComposableState
 import mozilla.components.lib.state.helpers.StoreProvider.Companion.composableStore
 import mozilla.components.support.base.feature.ViewBoundFeatureWrapper
 import mozilla.components.support.ktx.android.util.dpToPx
@@ -82,6 +89,7 @@ import org.mozilla.fenix.components.menu.compose.MenuDialogBottomSheet
 import org.mozilla.fenix.components.menu.compose.MenuHandleState
 import org.mozilla.fenix.components.menu.configuration.BrowserMenuConfiguration
 import org.mozilla.fenix.components.menu.configuration.CustomTabMenuConfiguration
+import org.mozilla.fenix.components.menu.configuration.FenixMenuItem
 import org.mozilla.fenix.components.menu.configuration.HomeMenuConfiguration
 import org.mozilla.fenix.components.menu.middleware.MenuMiddleware
 import org.mozilla.fenix.components.menu.middleware.MenuTelemetryMiddleware
@@ -108,6 +116,8 @@ class MenuFragment : BottomSheetDialogFragment() {
     private val args by navArgs<MenuFragmentArgs>()
     private val snackbarHostState = SnackbarHostState()
     private var bottomSheetBehavior: BottomSheetBehavior<View>? = null
+    private var arfoxMenuBackdrop: ArfoxMenuBackdrop? = null
+    private var arfoxMenuBlurAvailable by mutableStateOf(false)
     private var wasCustomizeMenuBannerShown = false
 
     private val ipProtectionSnackbarBinding = ViewBoundFeatureWrapper<IPProtectionSnackbarBinding>()
@@ -151,10 +161,16 @@ class MenuFragment : BottomSheetDialogFragment() {
             view.setPadding(0, systemBarInsets.top, 0, systemBarInsets.bottom)
             insets
         }
-        bottomSheet.setBackgroundResource(R.drawable.bottom_sheet_with_top_rounded_corners)
+        if (args.accessPoint != MenuAccessPoint.External) {
+            // Compose owns the inset, rounded panel. An opaque Android sheet drawable would
+            // otherwise obscure its translucent edge and the system's background blur.
+            bottomSheet.setBackgroundColor(Color.TRANSPARENT)
+        } else {
+            bottomSheet.setBackgroundResource(R.drawable.bottom_sheet_with_top_rounded_corners)
+        }
 
         // https://bugzilla.mozilla.org/show_bug.cgi?id=1982004
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM && ValueAnimator.areAnimatorsEnabled()) {
             bottomSheet.translationY = bottomSheet.height * MENU_ANIMATION_START_OFFSET_RATIO
             bottomSheet
                 .animate()
@@ -173,6 +189,65 @@ class MenuFragment : BottomSheetDialogFragment() {
                 state = BottomSheetBehavior.STATE_EXPANDED
                 hideFriction = HIDING_FRICTION
             }
+        configureArfoxBackdrop(dialog)
+    }
+
+    private fun configureArfoxBackdrop(dialog: BottomSheetDialog) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        arfoxMenuBackdrop?.close()
+        arfoxMenuBackdrop = null
+        arfoxMenuBlurAvailable = false
+        if (!isArfoxBackdropEligible()) return
+        arfoxMenuBackdrop = dialog.window?.let { window ->
+            ArfoxMenuBackdrop(window, ::isArfoxBackdropEligible) { available ->
+                arfoxMenuBlurAvailable = available
+            }.also { it.start() }
+        }
+    }
+
+    private fun isArfoxBackdropEligible(): Boolean {
+        val host = activity ?: return false
+        val ambiguousBrowserMode = args.accessPoint == MenuAccessPoint.Browser &&
+            host.components.core.store.state.selectedTab?.content?.private != false
+        return arfoxMenuBackdropAllowed(
+            accessPoint = args.accessPoint,
+            privateMode = host.components.appStore.state.mode.isPrivate || ambiguousBrowserMode,
+            secureWindow = (host.window.attributes.flags and FLAG_SECURE) != 0,
+            sdk = Build.VERSION.SDK_INT,
+            animationsEnabled = ValueAnimator.areAnimatorsEnabled(),
+        )
+    }
+
+    private fun releaseArfoxBackdrop() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            arfoxMenuBackdrop?.close()
+        }
+        arfoxMenuBackdrop = null
+        arfoxMenuBlurAvailable = false
+    }
+
+    override fun onDismiss(dialog: DialogInterface) {
+        releaseArfoxBackdrop()
+        super.onDismiss(dialog)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // An already-shown sheet can return from the background without a new OnShow callback.
+        if (bottomSheetBehavior != null && arfoxMenuBackdrop == null) {
+            (dialog as? BottomSheetDialog)?.takeIf { it.isShowing }?.let(::configureArfoxBackdrop)
+        }
+    }
+
+    override fun onStop() {
+        releaseArfoxBackdrop()
+        super.onStop()
+    }
+
+    override fun onDestroyView() {
+        releaseArfoxBackdrop()
+        bottomSheetBehavior = null
+        super.onDestroyView()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -220,6 +295,27 @@ class MenuFragment : BottomSheetDialogFragment() {
     private fun MenuFragmentContent(menuStore: MenuStore) {
         val context = requireContext()
         val haptics = LocalHapticFeedback.current
+        val floatingChrome = args.accessPoint != MenuAccessPoint.External
+        val privateMode = context.components.appStore.observeAsComposableState { it.mode.isPrivate }.value
+        val secureHost = ((activity?.window?.attributes?.flags ?: FLAG_SECURE) and FLAG_SECURE) != 0
+        val privateOrMissingBrowserTab = if (args.accessPoint == MenuAccessPoint.Browser) {
+            context.components.core.store.observeAsComposableState { it.selectedTab?.content?.private != false }.value
+        } else {
+            false
+        }
+        val currentUrl = if (args.accessPoint == MenuAccessPoint.Browser && !privateMode && !privateOrMissingBrowserTab && !secureHost) {
+            context.components.core.store.observeAsComposableState {
+                it.selectedTab?.takeUnless { tab -> tab.content.private }?.content?.url
+            }.value
+        } else {
+            null
+        }
+        val siteContextLabel = remember(currentUrl) { arfoxMenuHost(currentUrl) }
+        LaunchedEffect(privateMode, privateOrMissingBrowserTab, secureHost) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                arfoxMenuBackdrop?.refresh()
+            }
+        }
         val isMenuCustomizationAllowed = remember {
             (args.accessPoint == MenuAccessPoint.Browser || args.accessPoint == MenuAccessPoint.Home) &&
                 context.components.settings.isMenuCustomizationScreenEnabled
@@ -267,6 +363,8 @@ class MenuFragment : BottomSheetDialogFragment() {
                             useDarkBackground = isHeaderDark,
                         ),
                     snackbarHostState = snackbarHostState,
+                    floatingChrome = floatingChrome,
+                    blurBehindAvailable = arfoxMenuBlurAvailable,
                     cornerShape =
                         RoundedCornerShape(
                             topStart = ArdiaTokens.Corners.sheet,
@@ -278,6 +376,9 @@ class MenuFragment : BottomSheetDialogFragment() {
                         modifier = Modifier.testTag(MenuTestTag.MAIN_MENU),
                         onHeaderDarkBackgroundChanged = { isHeaderDark = it },
                         layeredChrome = true,
+                        floatingChrome = floatingChrome,
+                        stickyContextLabel = siteContextLabel,
+                        primaryActionsGroupId = ARFOX_MENU_ACTIONS,
                     )
                 }
 
@@ -444,9 +545,25 @@ class MenuFragment : BottomSheetDialogFragment() {
                 onViewCounted = { dispatch(MenuAction.CustomizeMenuBannerShown) },
                 onShownDecided = { wasCustomizeMenuBannerShown = it },
             )
+        val original = buildMenuConfigurationFor(args.accessPoint, customizationInfo, customizedSectionsInfo)
+        val arfoxMainMenu = args.accessPoint == MenuAccessPoint.Browser || args.accessPoint == MenuAccessPoint.Home
+        val factory = buildMenuItemProvidersFactory(customizeMenuBannerSession)
+        val target = if (args.accessPoint == MenuAccessPoint.Browser) MenuTarget.BrowserTab else MenuTarget.Home
         return MenuItemsRegistry(
-            configuration = buildMenuConfigurationFor(args.accessPoint, customizationInfo, customizedSectionsInfo),
-            resolver = buildMenuItemProvidersFactory(customizeMenuBannerSession)::buildProviderFor,
+            configuration = if (arfoxMainMenu) arfoxMenuLayout(original, args.accessPoint == MenuAccessPoint.Browser) else original,
+            resolver = { item ->
+                val provider = factory.buildProviderFor(item)
+                if (arfoxMainMenu && (item == FenixMenuItem.Share || item == FenixMenuItem.FindInPage)) {
+                    ArfoxPageAvailabilityProvider(
+                        delegate = provider,
+                        browserStore = requireComponents.core.store,
+                        target = target,
+                        scope = viewLifecycleOwner.lifecycle.coroutineScope,
+                    )
+                } else {
+                    provider
+                }
+            },
         )
     }
 
@@ -576,4 +693,12 @@ private class MenuBottomSheetDialog(
         }
         return super.onKeyDown(keyCode, event)
     }
+}
+
+/** The menu shows only the web host, never credentials, query, file URLs or private page contents. */
+internal fun arfoxMenuHost(url: String?): String? = url?.let {
+    runCatching {
+        val uri = URI(it)
+        if (uri.scheme.equals("http", ignoreCase = true) || uri.scheme.equals("https", ignoreCase = true)) uri.host else null
+    }.getOrNull()
 }

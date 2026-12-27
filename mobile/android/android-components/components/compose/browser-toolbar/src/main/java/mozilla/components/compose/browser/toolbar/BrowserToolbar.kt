@@ -53,6 +53,7 @@ import mozilla.components.lib.state.ext.observeAsComposableState
  * @param showDivider Whether to show the divider on the edge of the toolbar facing the webpage.
  * @param bottomDock Optional browser-owned spec for compact bottom chrome.
  * @param bottomDockExpanded Whether Fenix reserved the expanded 56dp toolbar plus 48dp navigation bar.
+ * @param browsingTray Optional style for the Fenix floating bottom dock in display mode, including an empty origin.
  * @param dockNavigationFallback The existing navigation bar when dock eligibility is not met or while editing.
  */
 @Composable
@@ -65,6 +66,7 @@ fun BrowserToolbar(
     bottomDock: BrowserBottomDockSpec? = null,
     dockNavigationFallback: (@Composable () -> Unit)? = null,
     bottomDockExpanded: Boolean = false,
+    browsingTray: BrowsingTrayStyle? = null,
 ) {
     val uiState by store.observeAsComposableState { it }
     val backgroundColor = MaterialTheme.colorScheme.surface
@@ -114,7 +116,23 @@ fun BrowserToolbar(
             )
         }
         val displayToolbar = @Composable {
-            if (bottomDock != null && uiState.gravity == Bottom) {
+            if (bottomDock != null && uiState.gravity == Bottom &&
+                browsingTray != null
+            ) {
+                ActiveBrowsingTray(
+                    state = uiState.displayState,
+                    spec = bottomDock,
+                    style = browsingTray,
+                    expanded = bottomDockExpanded,
+                    onInteraction = { store.dispatch(it) },
+                    fallback = {
+                        Column {
+                            legacyDisplay()
+                            dockNavigationFallback?.invoke()
+                        }
+                    },
+                )
+            } else if (bottomDock != null && uiState.gravity == Bottom) {
                 DockAwareDisplayToolbar(
                     displayState = uiState.displayState,
                     spec = bottomDock,

@@ -37,6 +37,7 @@ import mozilla.components.browser.state.selector.findTab
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.utils.BackInvokedHandler
 import mozilla.components.compose.browser.toolbar.BrowserToolbar
+import mozilla.components.compose.browser.toolbar.BrowsingTrayStyle
 import mozilla.components.compose.browser.toolbar.store.BrowserEditToolbarAction.SearchQueryUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarAction.ToolbarGravityUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
@@ -222,6 +223,7 @@ internal class HomeToolbarComposable(
                         bottomDock = if (settings.shouldUseBottomToolbar) arfoxHomeBottomDock else null,
                         dockNavigationFallback = if (settings.shouldUseBottomToolbar) navigationBarContent else null,
                         bottomDockExpanded = settings.isBottomExpandedToolbar(LocalConfiguration.current),
+                        browsingTray = if (settings.shouldUseBottomToolbar) BrowsingTrayStyle.Home else null,
                     )
                 }
             }

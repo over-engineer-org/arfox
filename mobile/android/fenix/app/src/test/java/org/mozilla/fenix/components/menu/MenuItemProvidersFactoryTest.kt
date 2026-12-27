@@ -198,6 +198,8 @@ class MenuItemProvidersFactoryTest {
             FenixMenuItem.NewPrivateTab::class to NewPrivateTabMenuItemProvider::class,
             FenixMenuItem.DefaultBrowserBanner::class to DefaultBrowserMenuItemProvider::class,
             FenixMenuItem.CustomizeMenuBanner::class to CustomizeMenuBannerMenuItemProvider::class,
+            FenixMenuItem.ArfoxReaderView::class to ArfoxQuickPageItemProvider::class,
+            FenixMenuItem.ArfoxCopyLink::class to ArfoxQuickPageItemProvider::class,
             FenixMenuItem.CustomizeReaderView::class to ReaderViewMenuItemProvider::class,
             FenixMenuItem.IPProtection::class to VpnMenuItemProvider::class,
             FenixMenuItem.Bookmark::class to BookmarkMenuItemProvider::class,

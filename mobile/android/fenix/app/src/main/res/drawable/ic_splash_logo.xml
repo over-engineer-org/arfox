@@ -2,17 +2,17 @@
 <!-- This Source Code Form is subject to the terms of the Mozilla Public
    - License, v. 2.0. If a copy of the MPL was not distributed with this
    - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+<!-- Keep the original ARFOX monogram compact inside the system's masked icon area. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:pathData="M54,24a30,30 0,1 0,0 60a30,30 0,1 0,0 -60z"
-        android:fillColor="#0D0D0E"
-        android:strokeColor="#E6E5EA"
-        android:strokeWidth="1.5" />
-    <path
-        android:pathData="M54,34L75,76H66.5L62.4,66.5H45.6L41.5,76H33L54,34zM54,46L48.8,58.5H59.2L54,46z"
-        android:fillColor="#FFFFFF" />
+        android:pathData="M40.5,66.5 L54,41 L67.5,66.5 M46,58 L59.5,58"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="@color/fx_mobile_on_surface"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

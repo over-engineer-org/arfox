@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text as ComposeText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,10 +28,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import mozilla.components.compose.base.text.Text
 import mozilla.components.compose.base.theme.AcornTheme
+import mozilla.components.compose.base.theme.arfoxGlassPalette
+import mozilla.components.compose.base.theme.arfoxGlassPlate
 import mozilla.components.compose.menu.data.BannerMenuItem
 import mozilla.components.compose.menu.data.MenuItem
 import mozilla.components.compose.menu.data.MenuItemTitle
@@ -47,6 +53,7 @@ import mozilla.components.ui.icons.R as iconsR
  * @param isSticky Whether this group is sticky.
  * @param showTitles Whether to show the titles of the items.
  * @param backgroundColor The background color to apply to this group.
+ * @param contextLabel Optional non-interactive host label, shown only if every native control still fits.
  */
 @Composable
 internal fun MenuGridContainer(
@@ -56,9 +63,11 @@ internal fun MenuGridContainer(
     isSticky: Boolean = false,
     showTitles: Boolean = true,
     backgroundColor: Color = if (isSticky) MaterialTheme.colorScheme.surface else Color.Transparent,
+    contextLabel: String? = null,
 ) {
     val displayedItems = items.displayedInGrid()
     val layered = LocalLayeredMenuChrome.current
+    val floating = LocalFloatingMenuChrome.current
     if (layered && isSticky && !showTitles) {
         BoxWithConstraints(modifier.fillMaxWidth()) {
             // A true shared quick-actions capsule; never compress individual buttons.
@@ -67,18 +76,32 @@ internal fun MenuGridContainer(
                 maxWidth >= (displayedItems.size * 48 + 16).dp &&
                 LocalDensity.current.fontScale < 1.5f
             if (useCapsule) {
+                val label = contextLabel?.takeIf {
+                    floating && displayedItems.size >= 2 && maxWidth >= (displayedItems.size * 48 + 76).dp
+                }
+                val palette = if (floating) arfoxGlassPalette() else null
+                val shape = RoundedCornerShape(24.dp)
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
                         .heightIn(min = 48.dp)
                         .height(IntrinsicSize.Min)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(24.dp))
+                        .clip(shape)
+                        .then(
+                            if (palette != null) {
+                                Modifier.arfoxGlassPlate(palette, shape)
+                            } else {
+                                Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                            }
+                        )
                         .testTag("ARFOX_MENU_QUICK_ACTIONS")
                         .menuGridGroupSemantics(displayedItems.size),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    GridGroupContent(displayedItems, onInteraction, isSticky, showTitles, sharedCapsule = true)
+                    GridGroupContent(
+                        displayedItems, onInteraction, isSticky, showTitles,
+                        sharedCapsule = true, contextLabel = label,
+                    )
                 }
             } else {
                 StandardGridRow(displayedItems, onInteraction, Modifier, isSticky, showTitles, backgroundColor, layered = false)
@@ -109,6 +132,7 @@ private fun StandardGridRow(
         horizontalArrangement =
             Arrangement.spacedBy(
                 when {
+                    LocalArfoxPrimaryActions.current -> 8.dp
                     layered -> 6.dp
                     isSticky && !showTitles -> AcornTheme.layout.space.static100
                     isSticky -> AcornTheme.layout.space.static50
@@ -148,6 +172,7 @@ private fun RowScope.GridGroupContent(
     showTitles: Boolean,
     sharedCapsule: Boolean = false,
     layered: Boolean = LocalLayeredMenuChrome.current,
+    contextLabel: String? = null,
 ) {
     items.forEachIndexed { index, item ->
         val icon = item.icon ?: return@forEachIndexed
@@ -162,12 +187,24 @@ private fun RowScope.GridGroupContent(
                 getGridItemShape(index, items.size)
             }
 
+        // Insert a read-only site label without replacing, duplicating or shrinking native buttons.
+        if (contextLabel != null && index == (if (items.size == 4) 2 else items.lastIndex)) {
+            ComposeText(
+                text = contextLabel,
+                modifier = Modifier.weight(1f).padding(horizontal = 4.dp).testTag("ARFOX_MENU_SITE_CONTEXT"),
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         MenuGridItem(
             title = if (showTitles) item.title.text else null,
             contentDescription = item.contentDescription ?: if (showTitles) null else item.title.text,
             onClickEvent = item.onClickEvent,
             onInteraction = onInteraction,
-            modifier = Modifier.weight(1f).fillMaxHeight(),
+            modifier = (if (contextLabel != null) Modifier.width(48.dp) else Modifier.weight(1f)).fillMaxHeight(),
             index = index,
             icon = icon,
             state = item.state,

@@ -46,6 +46,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role.Companion.Button
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick as semanticsClick
+import androidx.compose.ui.semantics.onLongClick as semanticsLongClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -89,6 +92,7 @@ private const val FADE_LENGTH = 66
  *   ensure long clicks handling the normal click behavior should also be set.
  * @param onInteraction [BrowserToolbarInteraction] to be dispatched when this layout is interacted with.
  * @param centerContent Center short title/origin content inside the opt-in bottom dock.
+ * @param exposeOriginActions Publish native click and long-click actions on the browsing tray accessibility node.
  * @param showSearchGlyph Show a decorative search glyph when no page security action is present.
  * @param onInteraction Callback for handling [BrowserToolbarEvent]s on user interactions.
  */
@@ -105,6 +109,7 @@ internal fun Origin(
     onLongClick: BrowserToolbarEvent?,
     centerContent: Boolean = false,
     showSearchGlyph: Boolean = false,
+    exposeOriginActions: Boolean = false,
     onInteraction: (BrowserToolbarEvent) -> Unit,
 ) {
     val view = LocalView.current
@@ -142,6 +147,25 @@ internal fun Origin(
                 modifier
                     .clearAndSetSemantics {
                         this.contentDescription = contentDescription
+                        // Home and generic toolbars keep their original semantics. On the browsing
+                        // tray the cleared URL text node explicitly exposes its native actions.
+                        if (exposeOriginActions) {
+                            if (onClick != null || shouldReactToLongClicks) role = Button
+                            if (onClick != null) {
+                                semanticsClick {
+                                    onInteraction(onClick)
+                                    true
+                                }
+                            }
+                            if (shouldReactToLongClicks) {
+                                semanticsLongClick {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    showMenu = true
+                                    onLongClick?.let(onInteraction)
+                                    true
+                                }
+                            }
+                        }
                     }
                     .clickable(enabled = onClick != null && !shouldReactToLongClicks) {
                         onInteraction(requireNotNull(onClick))

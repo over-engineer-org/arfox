@@ -34,7 +34,7 @@ Pushes to Codex and explicitly pinned manual runs build against the snapshot bas
 
 ## Architecture and patch map
 
-Paths below are relative to mobile/android. Keep the presentation within existing Fenix/Android Components owners, not parallel state machines.
+Paths below are relative to mobile/android. Keep the presentation within existing Fenix/Android Components owners, not parallel state machines. The table records the earlier architecture and layout choices; for the reviewed phone redesign, its superseding Home and browsing tray geometry, page-menu hierarchy and device acceptance requirements, see [Phone redesign and acceptance](docs/phone-redesign-acceptance.md).
 
 | Area | Ownership and patch locations |
 |---|---|
@@ -85,6 +85,6 @@ Debug build success is not production readiness. Device/Account parity, visual r
 
 Keep the last successful immutable source+APK pair. If a migration fails, use that exact artifact for test recovery, revert only the relevant authorized work-branch commits with ordinary follow-up history or repair the failing code. Do not force-push main, overwrite a real user's profile or downgrade without verifying backup/profile compatibility, or mislabel old artifacts as updates. Record failed SHA, first failing step, device evidence and fix. Keep timely upstream security fixes ahead of cosmetic work.
 
-Mozilla files retain their [MPL-2.0](https://www.mozilla.org/MPL/2.0/) and third-party notices; retain file-level attribution, dependency licenses and review trademark/distribution requirements. Ardia's [reviewed root LICENSE](https://github.com/ardia-browser/ardia/blob/810118798c4bc8411586fb724e2799843030d8e2/LICENSE) is GPLv3, not a blanket license for copying code/artwork into another browser. New work uses original layout/shapes, existing Mozilla components and icons, not copied Ardia art, source or branding.
+Mozilla MPL-covered files retain their [MPL-2.0](LICENSE) notices; other components retain their own original terms, copyrights and notices. Ardia’s [upstream NOTICE](https://github.com/ardia-browser/ardia/blob/ec629e83de166299de29a0204e26eea0f2592e55/NOTICE) distinguishes its Apache-2.0 authored source from the GPLv3 distributed application/engine. The existing theme's reference-derived palette and corner-radius tokens are conservatively attributed in [NOTICE](NOTICE), alongside confirmed inherited Apache-2.0 material. Do not infer permission for other code, assets, marks or services. Follow the [legal and open-source release gate](docs/legal-release-gate.md) before public source publication or APK redistribution; the initial source notices are not complete binary/license clearance.
 
 For each rebuild, append exact upstream version/tag/SHA, overlay pin, Codex commit, CI run, checksum/manifest, test devices and results, acceptance/rejection and follow-up. Update this guide with pin, workflow, and ownership changes.

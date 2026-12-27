@@ -28,11 +28,13 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
 import androidx.core.view.isVisible
 import mozilla.components.browser.state.action.AwesomeBarAction
+import mozilla.components.browser.state.selector.selectedTab
 import mozilla.components.browser.state.state.CustomTabSessionState
 import mozilla.components.browser.state.state.ExternalAppType
 import mozilla.components.browser.state.store.BrowserStore
 import mozilla.components.compose.base.utils.BackInvokedHandler
 import mozilla.components.compose.browser.toolbar.BrowserToolbar
+import mozilla.components.compose.browser.toolbar.BrowsingTrayStyle
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarAction.ToolbarGravityUpdated
 import mozilla.components.compose.browser.toolbar.store.BrowserToolbarStore
 import mozilla.components.compose.browser.toolbar.store.ToolbarGravity
@@ -115,6 +117,8 @@ class BrowserToolbarComposable(
                 val hasBottomStrip = (shouldShowTabStripAtBottom && !isSearchActive) || shouldShowTabGroupsStrip
                 val customColors = browserScreenStore.observeAsComposableState { it.customTabColors }
                 val shouldUseBottomToolbar = remember { settings.shouldUseBottomToolbar }
+
+                val knownNormalTab = browserStore.observeAsComposableState { it.selectedTab?.content?.private == false }.value
 
                 val toolbarState by toolbarStore.stateFlow.collectAsState()
                 val toolbarCFR = toolbarState.displayState.cfr
@@ -200,6 +204,13 @@ class BrowserToolbarComposable(
                                             bottomDock = if (customTabSession == null) arfoxBrowserBottomDock else null,
                                             dockNavigationFallback = if (customTabSession == null) navigationBarContent else null,
                                             bottomDockExpanded = settings.isBottomExpandedToolbar(LocalConfiguration.current),
+                                            browsingTray = when {
+                                                customTabSession != null || hasBottomStrip -> null
+                                                knownNormalTab == true && settings.isDynamicToolbarEnabled &&
+                                                    !settings.shouldUseFixedTopToolbar ->
+                                                    BrowsingTrayStyle.Adaptive
+                                                else -> BrowsingTrayStyle.Solid
+                                            },
                                         )
                                         if (customTabSession != null) {
                                             navigationBarContent?.invoke()

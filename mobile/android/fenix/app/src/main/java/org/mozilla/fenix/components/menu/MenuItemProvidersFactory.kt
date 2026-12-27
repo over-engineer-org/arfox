@@ -141,6 +141,16 @@ class MenuItemProvidersFactory(
                     session = customizeMenuBannerSession,
                 )
 
+            FenixMenuItem.ArfoxReaderView, FenixMenuItem.ArfoxCopyLink ->
+                ArfoxQuickPageItemProvider(
+                    action = if (item == FenixMenuItem.ArfoxReaderView) ArfoxQuickPageAction.Reader else ArfoxQuickPageAction.Copy,
+                    target = target,
+                    browserStore = browserStore,
+                    appStore = appStore,
+                    clipboard = { mozilla.components.support.utils.ClipboardHandler(context) },
+                    scope = menuViewScope,
+                )
+
             FenixMenuItem.CustomizeReaderView ->
                 ReaderViewMenuItemProvider(
                     browserStore = browserStore,

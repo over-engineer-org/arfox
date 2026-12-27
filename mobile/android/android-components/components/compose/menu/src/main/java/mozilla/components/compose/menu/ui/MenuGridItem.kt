@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,19 +61,21 @@ internal fun MenuGridItem(
     shape: Shape = RectangleShape,
 ) {
     val description = contentDescription?.value
-    val backgroundColor =
-        if (showContainer) {
-            menuItemSurfaceColor()
-        } else {
-            Color.Transparent
-        }
+    val primaryTile = LocalArfoxPrimaryActions.current && showContainer && title != null
+    val backgroundColor = when {
+        primaryTile && state == MenuItemState.DISABLED -> MaterialTheme.colorScheme.surfaceVariant
+        primaryTile -> MaterialTheme.colorScheme.secondaryContainer
+        showContainer -> menuItemSurfaceColor()
+        else -> Color.Transparent
+    }
 
     val containerModifier =
         modifier
+            .then(if (primaryTile) Modifier.heightIn(min = 72.dp) else Modifier)
             .clip(shape)
             .background(backgroundColor)
             .then(
-                if (showContainer && LocalLayeredMenuChrome.current) {
+                if (showContainer && LocalLayeredMenuChrome.current && !LocalFloatingMenuChrome.current) {
                     Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                 } else {
                     Modifier
