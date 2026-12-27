@@ -309,10 +309,10 @@ class BrowserIcons(
     ) {
         val iconResources = iconResource?.let { listOf(it) } ?: emptyList()
         val request = IconRequest(url, iconSize, iconResources, null, isPrivate)
-        val iconLoaderScope = remember(request) { InternalIconLoaderScope() }
+        val desiredSize = desiredSizeForRequest(request)
+        val iconLoaderScope = remember(this, request, desiredSize) { InternalIconLoaderScope() }
 
         // Happy path: try to load icon synchronously from an in-memory cache.
-        val desiredSize = desiredSizeForRequest(request)
         val inMemoryIcon = loadIconMemoryOnly(request, desiredSize)
         if (inMemoryIcon != null) {
             iconLoaderScope.state.value =
@@ -323,10 +323,9 @@ class BrowserIcons(
                     inMemoryIcon.maskable,
                 )
         } else {
-            // Unhappy path: if the in-memory load didn't succeed, try the expensive IO loaders.
-            val deferredIcon = loadIconInternalAsync(request, desiredSize)
-
-            LaunchedEffect(request) {
+            // Start expensive IO only in the committed effect, not on every cache-miss recomposition.
+            LaunchedEffect(this, request, desiredSize) {
+                val deferredIcon = loadIconInternalAsync(request, desiredSize)
                 try {
                     val icon = deferredIcon.await()
                     iconLoaderScope.state.value =
@@ -336,8 +335,10 @@ class BrowserIcons(
                             icon.source,
                             icon.maskable,
                         )
-                } catch (e: CancellationException) {
-                    Logger.debug("Could not retrieve icon for $url", e)
+                } finally {
+                    // The worker runs in BrowserIcons' scope, not this effect's scope.
+                    // Cancel the owned request on key change or disposal as well as the await.
+                    deferredIcon.cancel()
                 }
             }
         }

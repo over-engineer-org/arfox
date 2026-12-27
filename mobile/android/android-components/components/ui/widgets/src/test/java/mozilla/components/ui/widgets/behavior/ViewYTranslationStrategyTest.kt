@@ -669,7 +669,7 @@ class ViewYTranslationStrategyTest {
 
     @Test
     fun `BottomToolbarBehaviorStrategy - animateToTranslationY should animate to the indicated y translation`() {
-        val strategy = spy(BottomViewBehaviorStrategy())
+        val strategy = BottomViewBehaviorStrategy()
         strategy.wasLastExpanding = false
         val view = View(testContext)
         val animator: ValueAnimator = spy(strategy.animator)
@@ -698,7 +698,7 @@ class ViewYTranslationStrategyTest {
 
     @Test
     fun `TopToolbarBehaviorStrategy - animateToTranslationY should animate to the indicated y translation`() {
-        val strategy = spy(TopViewBehaviorStrategy())
+        val strategy = TopViewBehaviorStrategy()
         strategy.wasLastExpanding = false
         val view = View(testContext)
         val animator: ValueAnimator = spy(strategy.animator)

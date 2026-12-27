@@ -2232,10 +2232,11 @@ class Settings(
             default = "",
         )
 
+    // Match the developer settings switch: logging requires an explicit opt-in, even in debug builds.
     var enableGeckoLogs by
         booleanPreference(
             appContext.getPreferenceKey(R.string.pref_key_enable_gecko_logs),
-            default = Config.channel.isDebug,
+            default = false,
         )
 
     fun amoCollectionOverrideConfigured(): Boolean {

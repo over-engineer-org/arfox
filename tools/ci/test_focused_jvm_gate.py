@@ -142,6 +142,12 @@ class FocusedJvmGateTests(unittest.TestCase):
             self.assertEqual(
                 1, commands[0][3::2].count("org.mozilla.fenix.components.TabCollectionViewObserverTest")
             )
+            for selector in (
+                "org.mozilla.fenix.gecko.ArfoxGeckoLoggingTest",
+                "org.mozilla.fenix.compose.ThumbnailFallbackContentTest",
+                "org.mozilla.fenix.compose.ArfoxFaviconCompositionLoadTest",
+            ):
+                self.assertEqual(1, commands[0][3::2].count(selector))
             self.assertEqual(
                 ["gradle", TASKS[-2], "--tests", "mozilla.components.feature.toolbar.ToolbarBehaviorControllerTest"],
                 commands[-2],
